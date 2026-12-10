@@ -4,6 +4,8 @@ Convenções financeiras de cada módulo. A implementação fica nos motores (`e
 
 Arredondamento só na apresentação: os cálculos internos guardam a precisão total.
 
+Número inválido nunca vira zero: a tela mostra "—" e, se o resultado de um motor tiver algum NaN (campo vazio, por exemplo), a página bloqueia os resultados e o PDF e diz o que conferir.
+
 ## Convenção de prazo por módulo
 
 | Módulo | Base | Motivo |
@@ -28,7 +30,8 @@ Motor: `engine/investimentos.js` · testes: `tests/investimentos.test.js`.
 - **CDI:** constante durante o prazo por padrão; opcionalmente projetado por ano pelo Boletim Focus (mediana da Selic de fim de ano − 0,10 p.p.), editável e rotulado como expectativa de mercado.
 - **Comparação RDC × Poupança:** a poupança é isenta de IR e IOF e rende só a cada mês completo (aniversário) à taxa (1 + 0,5%) × (1 + TR) − 1 ao mês enquanto a Meta Selic (CDI + 0,10 p.p.) for maior que 8,5% a.a.; senão, 70% da Selic mensalizada, também composta com a TR. A rentabilidade bruta anual mostrada é a taxa mensal capitalizada em 12 meses; a líquida anual usa a base 252 como os demais produtos.
 - **Comparativo de mercado:** poupança (0,5% a.m. + TR enquanto a Selic passa de 8,5% a.a.; senão 70% da Selic + TR; só meses completos; isenta), CDB (% do CDI editável; IR, IOF; FGC até R$ 250 mil) e Tesouro Selic (Selic = CDI + 0,10 p.p.; IR, IOF e custódia B3 de 0,20% a.a. sobre o que passar de R$ 10 mil). A rentabilidade anual da tabela é a taxa interna de retorno, que considera o tempo de cada aporte.
-- **Aporte mensal:** cada aporte paga IR e IOF pelo próprio prazo até o resgate.
+- **Aporte mensal:** cada aporte paga IR e IOF pelo próprio prazo até o resgate. Com aportes, a rentabilidade anual e mensal mostrada é a **taxa interna de retorno** (base 252), que considera quanto tempo cada aporte ficou aplicado; sem aportes, é a rentabilidade do próprio valor no prazo.
+- **Campos obrigatórios:** CDI, % do CDI, taxa prefixada e TR vazios ou negativos não viram 0%: o campo fica marcado e o cálculo não roda.
 
 ## Planejamento Financeiro
 

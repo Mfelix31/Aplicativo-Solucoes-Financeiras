@@ -212,3 +212,17 @@ test('taxa interna de retorno: sem aportes é a própria rentabilidade líquida'
   const tir = comAportes.tir(vf);
   assert.ok(tir > 0 && tir < CDI, 'positiva e abaixo da taxa bruta');
 });
+
+test('rentabilidade anual com aportes = taxa interna de retorno (cada aporte rende só a partir da sua data)', () => {
+  // LCA isenta a 12% a.a., R$ 1.000 iniciais + R$ 1.000/mês por 12 meses: todos os lotes rendem 12% a.a.
+  // na base 252, então a taxa interna de retorno tem de ser 12% (antes o app mostrava ~5,9% a.a.).
+  const r = C.simularComAportes(1000, 1000, 12, 365, true, false);
+  perto(r.panual, 12, 1e-6, 'LCA isenta com aportes');
+  perto(r.pmensal, (Math.pow(1.12, 1 / 12) - 1) * 100, 1e-6, 'mensal equivalente');
+  // sem aportes continua igual à rentabilidade do próprio valor
+  const s = C.simularComAportes(1000, 0, 12, 365, true, false);
+  perto(s.panual, 12, 1e-6, 'sem aporte');
+  // tributado: com aportes a taxa líquida fica abaixo da bruta e acima de ~ bruta × (1 − 22,5%)
+  const t = C.simularComAportes(1000, 1000, 12, 365, false, false);
+  assert.ok(t.panual < 12 && t.panual > 12 * 0.775 - 0.5, 'RDC com aportes: ' + t.panual);
+});

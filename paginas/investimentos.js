@@ -3,13 +3,14 @@
  */
 const $ = id => document.getElementById(id);
 
-function fmtBRL(v){
-  return v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
-}
+/* moeda e porcentagem: valor que não é número aparece como "—" (Formato.brl), nunca como zero */
+const fmtBRL = Formato.brl;
 function fmtPct(v, casas=2){
+  if(!(typeof v === 'number' && isFinite(v))) return Formato.INVALIDO;
   return v.toLocaleString('pt-BR', {minimumFractionDigits:casas, maximumFractionDigits:casas}) + '%';
 }
 function fmtBRLShort(v){
+  if(!(typeof v === 'number' && isFinite(v))) return Formato.INVALIDO;
   if(Math.abs(v) >= 1000000) return 'R$ ' + (v/1000000).toFixed(1).replace('.',',') + 'M';
   if(Math.abs(v) >= 1000) return 'R$ ' + (v/1000).toFixed(1).replace('.',',') + 'mil';
   return fmtBRL(v);
@@ -83,6 +84,20 @@ function preencherCard(prefix, r, pv){
   $(prefix+'_final').textContent = fmtBRL(r.valorFinal);
 }
 
+/* Texto de referência que cada aviso traz ao abrir a página: na falha da consulta ele continua visível,
+   para o valor do campo nunca ficar sem origem e data. */
+const TEXTO_REFERENCIA = {};
+document.querySelectorAll('.cdi-status[id]').forEach(el => { TEXTO_REFERENCIA[el.id] = el.textContent; });
+/** mensagem de falha com a causa real (rede, formato, valor fora da faixa) e o rótulo de referência mantido */
+function avisoFalha(statusId, err){
+  const motivo = err && err.name === 'AbortError' ? 'o Banco Central não respondeu a tempo'
+    : err && /^(formato|valor|sem dados|fora)/i.test(err.message || '') ? 'resposta inesperada: ' + err.message
+    : 'rede indisponível';
+  const ref = TEXTO_REFERENCIA[statusId] || '';
+  return 'Não foi possível consultar o Banco Central agora (' + motivo + '). O campo segue com o ' +
+    (/refer[eê]ncia/i.test(ref) ? ref.charAt(0).toLowerCase() + ref.slice(1) : 'valor informado. ' + ref);
+}
+
 async function buscarCDI(inputId, heroSync, statusId){
   try{
     const d = await BCB.metaSelic(); // assets/bcb.js: Meta Selic (SGS 432) e CDI = Selic − 0,10 p.p.
@@ -97,7 +112,7 @@ async function buscarCDI(inputId, heroSync, statusId){
     if(statusId) $(statusId).textContent = 'CDI estimado a partir da Meta Selic definida pelo Copom (' + fmtPct(metaSelic,2) + ', vigente desde ' + data[0].data + '), descontando o spread histórico de 0,10 p.p. Essa fonte reflete decisões do Copom no mesmo dia, sem a defasagem de 1-2 dias úteis da série de CDI realizado.';
     return true;
   }catch(err){
-    if(statusId) $(statusId).textContent = 'Não foi possível consultar o Banco Central agora (rede indisponível). Use o valor manual acima.';
+    if(statusId) $(statusId).textContent = avisoFalha(statusId, err);
     return false;
   }
 }
@@ -114,7 +129,7 @@ async function buscarIPCA(inputId, statusId){
     if(statusId) $(statusId).textContent = 'IPCA acumulado em 12 meses até ' + refMes + ': ' + fmtPct(valor) + ' (série 13522, BCB). Esta é a série oficial mais atual — o IPCA é um índice fechado mensalmente pelo IBGE (divulgado por volta do dia 10 do mês seguinte), diferente da Selic, que muda por decisão do Copom; por isso não existe uma versão "mais rápida" para consultar.';
     return true;
   }catch(err){
-    if(statusId) $(statusId).textContent = 'Não foi possível consultar o Banco Central agora (rede indisponível). Use o valor manual acima.';
+    if(statusId) $(statusId).textContent = avisoFalha(statusId, err);
     return false;
   }
 }
@@ -639,6 +654,27 @@ function validarPrazo(prefixo, ehLCA){
   return {dias, raw: parseFloat(el.value), unidade: un.value};
 }
 
+/**
+ * Lê uma taxa obrigatória (CDI, % do CDI, taxa prefixada). Campo vazio ou negativo não vira 0%:
+ * o campo fica marcado e o cálculo não roda (resultados esmaecidos), como no prazo inválido.
+ */
+function taxaObrigatoria(id, faltas, nome){
+  const el = $(id), v = parseFloat(el.value);
+  const caixa = el.closest('.row-input') || el;
+  const ok = Number.isFinite(v) && v >= 0;
+  caixa.classList.toggle('invalid', !ok);
+  if(!ok) faltas.push(nome);
+  return ok ? v : null;
+}
+function avisarFaltas(prefixo, faltas){
+  if(!faltas.length) return false;
+  const msg = $(prefixo + '_prazoMsg');
+  msg.className = 'cdi-status prazo-msg err';
+  msg.textContent = 'Preencha ' + faltas.join(', ') + ' (número maior ou igual a zero) para calcular.';
+  $(prefixo + '_resultsBlock').classList.add('stale');
+  return true;
+}
+
 /* ---------------- SIMULAÇÃO (aba principal) ---------------- */
 let tipoSelecionado = 'lca';
 let indexadorSim = 'pos';
@@ -714,13 +750,15 @@ function calcularSimulacao(){
 
   let taxa;
   let cdiAtualSim = 0;
+  const faltas = [];
   if(indexadorSim === 'pre'){
-    taxa = parseFloat($('s_taxaPre').value) || 0;
+    taxa = taxaObrigatoria('s_taxaPre', faltas, 'a taxa prefixada');
   } else {
-    cdiAtualSim = parseFloat($('s_cdi').value) || 0;
-    const perc = parseFloat($('s_perc').value) || 0;
-    taxa = taxaPosFixada(cdiAtualSim, perc);
+    cdiAtualSim = taxaObrigatoria('s_cdi', faltas, 'o CDI');
+    const perc = taxaObrigatoria('s_perc', faltas, 'o % do CDI');
+    if(!faltas.length) taxa = taxaPosFixada(cdiAtualSim, perc);
   }
+  if(avisarFaltas('s', faltas)) return;
 
   const res = Calc.simularComAportes(pv, aporte, taxa, dias, isentoIR, isentoIOF);
   const rInicial = res.inicial;
@@ -759,7 +797,7 @@ function calcularSimulacao(){
     $('s_aporteValue').textContent = fmtBRL(aporte) + ' × ' + nAportes + (nAportes===1 ? ' mês' : ' meses');
     $('s_totalAportado').textContent = fmtBRL(totalCapital);
     $('s_aporteNote').classList.remove('hidden');
-    $('s_aporteNote').textContent = 'Com aportes mensais, o IOF e o IR são calculados aporte a aporte, cada um pelo seu próprio prazo de aplicação até o resgate — por isso não é exibido um percentual único de alíquota, e as rentabilidades anual/mensal são aproximadas.';
+    $('s_aporteNote').textContent = 'Com aportes mensais, o IOF e o IR são calculados aporte a aporte, cada um pelo seu próprio prazo de aplicação até o resgate — por isso não é exibido um percentual único de alíquota, e as rentabilidades anual e mensal são a taxa interna de retorno, que considera quanto tempo cada aporte ficou aplicado.';
   } else {
     $('s_aporteRow').classList.add('hidden');
     $('s_totalRow').classList.add('hidden');
@@ -820,15 +858,21 @@ function calcularSimulacao(){
 $('s_btnCalc').addEventListener('click', calcularSimulacao);
 $('s_prazoUnidade').addEventListener('change', calcularSimulacao);
 $('s_prazo').addEventListener('change', calcularSimulacao);
-$('s_btnCdi').addEventListener('click', ()=>buscarCDI('s_cdi', true, 's_cdiStatus'));
+$('s_btnCdi').addEventListener('click', async ()=>{
+  if(await buscarCDI('s_cdi', true, 's_cdiStatus')) calcularSimulacao();
+});
 $('s_btnIpca').addEventListener('click', async ()=>{
   await buscarIPCA('s_ipca', 's_ipcaStatus');
   atualizarCaixaRealSim();
 });
 $('s_ipca').addEventListener('input', atualizarCaixaRealSim);
 $('btnCdiGlobal').addEventListener('click', async ()=>{
-  await buscarCDI('s_cdi', true, 's_cdiStatus');
+  // só copia para a comparação se a consulta deu certo; nas duas abas, o resultado é recalculado com o CDI novo
+  if(!(await buscarCDI('s_cdi', true, 's_cdiStatus'))) return;
   $('c_cdi').value = $('s_cdi').value;
+  $('c_cdiStatus').textContent = $('s_cdiStatus').textContent;
+  calcularSimulacao();
+  calcularComparacao();
 });
 
 /* ---------------- COMPARAÇÃO ---------------- */
@@ -862,21 +906,27 @@ function calcularComparacao(){
   $('c_resultsBlock').classList.toggle('stale', !prazoOk);
   if(!prazoOk) return;
   const dias = prazoOk.dias;
-  const cdi = parseFloat($('c_cdi').value) || 0;
+  const faltas = [];
+  const precisaCdi = parComparacao === 'poupanca' || indexadorLCA !== 'pre' || indexadorRDC !== 'pre';
+  const cdi = precisaCdi ? taxaObrigatoria('c_cdi', faltas, 'o CDI') : (parseFloat($('c_cdi').value) || 0);
 
   let taxaLCA, taxaRDC;
-  if(indexadorLCA === 'pre'){
-    taxaLCA = parseFloat($('c_lca_taxaPre').value) || 0;
-  } else {
-    const percLCA = parseFloat($('c_percLCA').value) || 0;
-    taxaLCA = taxaPosFixada(cdi, percLCA);
+  if(parComparacao !== 'poupanca'){
+    if(indexadorLCA === 'pre'){
+      taxaLCA = taxaObrigatoria('c_lca_taxaPre', faltas, 'a taxa prefixada da esquerda');
+    } else {
+      const percLCA = taxaObrigatoria('c_percLCA', faltas, 'o % do CDI da esquerda');
+      if(!faltas.length) taxaLCA = taxaPosFixada(cdi, percLCA);
+    }
   }
   if(indexadorRDC === 'pre'){
-    taxaRDC = parseFloat($('c_rdc_taxaPre').value) || 0;
+    taxaRDC = taxaObrigatoria('c_rdc_taxaPre', faltas, 'a taxa prefixada do RDC');
   } else {
-    const percRDC = parseFloat($('c_percRDC').value) || 0;
-    taxaRDC = taxaPosFixada(cdi, percRDC);
+    const percRDC = taxaObrigatoria('c_percRDC', faltas, 'o % do CDI do RDC');
+    if(!faltas.length) taxaRDC = taxaPosFixada(cdi, percRDC);
   }
+  if(parComparacao === 'poupanca') taxaObrigatoria('c_poup_tr', faltas, 'a TR');
+  if(avisarFaltas('c', faltas)) return;
 
   const isEsquerdaLCA = parComparacao === 'lca';
   const isPoup = parComparacao === 'poupanca';
@@ -950,7 +1000,15 @@ $('c_poup_tr').addEventListener('input', atualizarInfoPoupanca);
 $('c_poup_tr').addEventListener('change', calcularComparacao);
 $('c_cdi').addEventListener('input', atualizarInfoPoupanca);
 $('c_btnCalc').addEventListener('click', calcularComparacao);
-$('c_btnCdi').addEventListener('click', ()=>buscarCDI('c_cdi', false, 'c_cdiStatus'));
+$('c_btnCdi').addEventListener('click', async ()=>{
+  if(await buscarCDI('c_cdi', false, 'c_cdiStatus')) calcularComparacao();
+});
+// CDI digitado à mão: o destaque do topo passa a dizer que o valor é manual
+$('s_cdi').addEventListener('input', ()=>{
+  const v = parseFloat($('s_cdi').value);
+  $('cdiHeroValue').textContent = Number.isFinite(v) ? fmtPct(v,2) : Formato.INVALIDO;
+  $('cdiHeroSub').textContent = 'a.a. · informado manualmente';
+});
 $('c_btnIpca').addEventListener('click', async ()=>{
   await buscarIPCA('c_ipca', 'c_ipcaStatus');
   atualizarCaixasRealCmp();

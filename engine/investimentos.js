@@ -248,7 +248,12 @@
       }
       const valorFinal = capital + liquido;
       const du = inicial.du;
-      const panual = du > 0 && capital > 0 ? (Math.pow(valorFinal / capital, 252 / du) - 1) * 100 : 0;
+      // Sem aporte, a rentabilidade é a do próprio valor no prazo. Com aportes, é a taxa interna de retorno:
+      // cada aporte fica aplicado só a partir da sua data (antes, o capital inteiro era tratado como aplicado
+      // desde o 1º dia, o que derrubava a taxa — LCA de 12% a.a. com aportes aparecia rendendo ~6% a.a.).
+      const panual = !(du > 0 && capital > 0) ? 0
+        : nAportes > 0 ? tirAnual(lotesAplicacao(pv, aporte, dias), dias, valorFinal)
+        : (Math.pow(valorFinal / capital, 252 / du) - 1) * 100;
       return {
         inicial, nAportes, capital, bruto, iofValor: iof, irValor: ir, liquido, valorFinal,
         pPeriodo: capital > 0 ? (liquido / capital) * 100 : 0, panual, pmensal: taxaMensal(panual), du

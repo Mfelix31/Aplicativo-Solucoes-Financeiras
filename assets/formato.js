@@ -4,12 +4,21 @@
  */
 (function () {
   'use strict';
-  const brl = v => (isFinite(v) ? v : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const brl0 = v => (isFinite(v) ? v : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  /* Valor que não é número (NaN, Infinity, vazio) nunca vira "R$ 0,00": aparece como "—" e fica registrado
+     no console, para não parecer um resultado válido. As páginas bloqueiam o resultado antes disso. */
+  const INVALIDO = '—';
+  function finito(v) {
+    if (typeof v === 'number' && isFinite(v)) return true;
+    if (typeof console !== 'undefined') console.warn('Formato: valor não numérico na tela', v);
+    return false;
+  }
+  const brl = v => finito(v) ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : INVALIDO;
+  const brl0 = v => finito(v) ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : INVALIDO;
   /** fração → "12,34%" */
-  const pct = (v, c = 2) => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) + '%';
+  const pct = (v, c = 2) => finito(v) ? (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }) + '%' : INVALIDO;
   /** valor compacto para eixos de gráfico: "R$ 1,25 mi", "R$ 350 mil" */
   function curto(v) {
+    if (!finito(v)) return INVALIDO;
     const a = Math.abs(v), s = v < 0 ? '−' : '';
     if (a >= 1e6) return s + 'R$ ' + (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
     if (a >= 1e3) return s + 'R$ ' + (a / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
@@ -38,5 +47,21 @@
       el.value = int + ',' + d.slice(-2);
     });
   }
-  window.Formato = { brl, brl0, pct, curto, anos, prazo, esc, lerMoeda, moeda, mascara };
+  /**
+   * procura NaN em qualquer profundidade de um resultado; devolve o primeiro caminho ou null.
+   * Infinity não conta: os motores usam como marcador legítimo (ex.: cobertura infinita quando nada falta pagar).
+   */
+  function primeiroInvalido(obj, caminho = '', vistos = new Set()) {
+    if (typeof obj === 'number') return Number.isNaN(obj) ? (caminho || '(valor)') : null;
+    if (!obj || typeof obj !== 'object' || vistos.has(obj)) return null;
+    vistos.add(obj);
+    for (const k of Object.keys(obj)) {
+      const r = primeiroInvalido(obj[k], caminho ? caminho + '.' + k : k, vistos);
+      if (r) return r;
+    }
+    return null;
+  }
+  const api = { brl, brl0, pct, curto, anos, prazo, esc, lerMoeda, moeda, mascara, primeiroInvalido, INVALIDO };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else window.Formato = api;
 })();
