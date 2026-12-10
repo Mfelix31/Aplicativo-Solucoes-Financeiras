@@ -64,6 +64,7 @@ Os commits "Ibovespa: fechamento de AAAA-MM-DD" são feitos pela automação di�
 - [ ] Testado nos temas claro e escuro e na largura de celular.
 - [ ] Textos indicam que é simulação e não recomendação.
 - [ ] Nenhum dado pessoal (nome, CPF, data de nascimento, contato) no código, nos testes ou nos exemplos.
+- [ ] Arquivo novo usado por uma página incluído na lista do `sw.js` (o teste `offline.test.js` avisa).
 - [ ] Documentação atualizada quando a estrutura ou uma regra mudou.
 
 ## O que os testes cobrem
@@ -78,5 +79,6 @@ Os commits "Ibovespa: fechamento de AAAA-MM-DD" são feitos pela automação di�
 | `sucessao.test.js`, `sucessao-robustez.test.js` | Motor do Sucessório (ITCMD por estado, partilha, whole life, recomendação) e casos aleatórios (sem erro, sempre uma solução). |
 | `stress-planejamento.test.js`, `stress-aquisicao.test.js`, `stress-sucessao.test.js` | Stress test de 15 cenários por módulo da Consultoria, cada um conferido com conta independente (fórmula fechada, faixas da lei escritas à mão, taxa interna de retorno própria). Pendências conhecidas ficam marcadas como `todo`: aparecem no relatório sem quebrar a suíte e passam a valer quando forem corrigidas. |
 | `ibovespa.test.js` | Leitura e validação dos dados da B3. |
+| `offline.test.js` | O modo offline guarda todas as páginas e todo arquivo que elas carregam. |
 | `tests-tela/paginas.spec.js` | **Testes de tela** (Playwright, num Chromium de verdade, sem internet): as 5 páginas abrem sem erro de JavaScript e sem NaN; nenhuma rola para o lado no celular; valores de referência identificados; Selic "vigente desde" certa; campo vazio bloqueia resultado e PDF; parcelas por safra; abrir simulação malformada. |
 | `formato.test.js` | Moeda e porcentagem nunca mostram zero no lugar de um valor inválido; todo percentual do Sucessório é validado antes do motor. |
