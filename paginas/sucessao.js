@@ -881,7 +881,7 @@ function gerarPdf(){
     tr('Parcela 1º ano · 10º ano', fmtBRL0(r.seguro.parcelaInicial) + ' · ' + fmtBRL0(r.seguro.parcela10) + ' por mês') + tr('Desembolso em 10 anos', fmtBRL0(r.seguro.desembolso)) +
     tr('Aplicação alcança o capital aos (8% · 10% · 12%)', r.seguro.equilibrio.map(q => q.ano ? Math.round(e.idade + q.ano) + ' anos' : 'não alcança').join(' · ')) + '</table></div>' : '';
   $('printArea').innerHTML =
-    '<div class="pr-badge">SIMULAÇÃO — NÃO É CONSULTORIA JURÍDICA, TRIBUTÁRIA OU DE SEGUROS</div>' +
+    '<div class="pr-badge">Simulação: não é consultoria jurídica, tributária ou de seguros</div>' +
     '<h1>Planejamento Sucessório</h1><div class="pr-sub">Simulação gerada em ' + HOJE.toLocaleDateString('pt-BR') + ' · previdência × whole life × doação × holding' + (r.caminhos.some(c => c.offshore) ? ' × offshore' : '') + '</div>' +
     pdfMordida(r) + pdfSolucao(r) + (destaques ? '<div class="bloco"><h2>Destaques</h2><p>' + esc(destaques) + '</p></div>' : '') +
     '<div class="bloco"><h2>Dados informados</h2><table>' + dados + '</table></div>' +
