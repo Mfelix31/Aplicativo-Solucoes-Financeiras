@@ -152,7 +152,14 @@ function lerTabelaITCMD(){
 function errosDeCampo(inp){
   const e = [];
   const campos = [['depVeic','Depreciação dos veículos'],['comprometimento','Limite para pagar à parte'],['mesesSustento','Meses a cobrir'],['pctComuns','Bens comuns'],['wlIdadeRef','Idade na cotação base'],['rentab','Rentabilidade'],['ipca','Inflação'],[$('custoModo').value === 'fixo' ? 'meta' : 'margemMercado', $('custoModo').value === 'fixo' ? 'Percentual fixo do inventário' : 'Margem de mercado'],['honCart','Honorários'],['hJur','Jurídico da holding'],['pgblAliq','Alíquota do IR (PGBL)'],['pgblAnos','Anos de aporte no PGBL']];
+  // demais percentuais lidos pelo motor: vazio não pode virar NaN (que aparecia como R$ 0 e liberava o PDF)
+  const rotulo = id => { const l = document.querySelector('label[for="' + id + '"]'); return l ? l.textContent.trim() : id; };
+  ['dCusto','hItbi','hCart','escPct','custasPct','regPct','multa','taxaAdm','irAplic','margem','honJud','honLit','hIva','wlGanho']
+    .forEach(id => campos.push([id, rotulo(id)]));
+  if(inp.exterior > 0) ['oCustoExt','oImpExt'].forEach(id => campos.push([id, rotulo(id)]));
   campos.forEach(([id, nome]) => { if(!isFinite(num(id))) e.push(nome + ': preencha o campo.'); });
+  // quantidade de bens: inteiro de 1 em diante
+  inp.bens.forEach((b, i) => { if(b.valor > 0 && !(b.qtd >= 1)) e.push('Bem ' + (i + 1) + ': a quantidade precisa ser 1 ou mais.'); });
   if(inp.itcmdManual && !inp.itcmdManual.faixas.length) e.push('Tabela própria de ITCMD: informe ao menos uma alíquota.');
   if(inp.nResidenciais > inp.nImoveisAlugados) e.push('Os imóveis residenciais não podem passar dos alugados.');
   if(inp.wholeLife.basicaPor100k > inp.wholeLife.parcelaPor100k) e.push('A cobertura básica do whole life não pode passar da parcela.');
@@ -244,10 +251,17 @@ function recalcular(){
   const inp = lerEntradas();
   const errosCampo = errosDeCampo(inp);
   let r;
-  try { r = errosCampo.length ? { ok: false, erros: errosCampo } : E.analisar(inp); }
-  catch(err){
+  try {
+    r = errosCampo.length ? { ok: false, erros: errosCampo } : E.analisar(inp);
+    // rede de segurança: nenhum resultado com número inválido chega à tela nem ao PDF
+    const invalido = r.ok ? Formato.primeiroInvalido(r) : null;
+    if(invalido){
+      console.error('Resultado com valor não numérico em', invalido, inp);
+      r = { ok: false, erros: ['Algum campo ficou vazio ou com valor fora do esperado e o cálculo não fechou (' + invalido + '). Confira os percentuais e valores; se o problema continuar, salve a simulação e envie o arquivo para revisão.'] };
+    }
+  } catch(err){
     console.error(err);
-    r = { ok: false, erros: ['Não foi possível calcular com esses dados. Confira os valores informados; se o problema continuar, salve a simulação e envie o arquivo para revisão.'] };
+    r = { ok: false, erros: ['Não foi possível calcular com esses dados (erro interno: ' + (err && err.message || err) + '). Confira os valores informados; se o problema continuar, salve a simulação e envie o arquivo para revisão.'] };
   }
   const banner = $('errBanner');
   if(!r.ok){

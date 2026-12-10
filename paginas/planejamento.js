@@ -195,6 +195,16 @@ function recalcular(){
     taxasConsumo: inp.consumo, anos: Math.max(10, 100 - inp.idade - inp.anos)
   });
 
+  // rede de segurança: nenhum número inválido (NaN) chega à tela nem ao PDF
+  const invalido = Formato.primeiroInvalido({meta, fN, cenarios, curvas});
+  if(invalido){
+    console.error('Resultado com valor não numérico em', invalido, inp);
+    banner.innerHTML = esc('Algum campo ficou vazio ou com valor fora do esperado e o cálculo não fechou (' + invalido + '). Confira os valores informados.');
+    banner.classList.add('show');
+    ultimo = null;
+    marcarResultados(true);
+    return;
+  }
   ultimo = {inp, N, meta, fN, cenarios, curvas};
   renderEtapa1Hints();
   renderEtapa2();
