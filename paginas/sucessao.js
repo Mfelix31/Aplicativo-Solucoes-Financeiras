@@ -153,7 +153,12 @@ function errosDeCampo(inp){
   const e = [];
   const campos = [['depVeic','Depreciação dos veículos'],['comprometimento','Limite para pagar à parte'],['mesesSustento','Meses a cobrir'],['pctComuns','Bens comuns'],['wlIdadeRef','Idade na cotação base'],['rentab','Rentabilidade'],['ipca','Inflação'],[$('custoModo').value === 'fixo' ? 'meta' : 'margemMercado', $('custoModo').value === 'fixo' ? 'Percentual fixo do inventário' : 'Margem de mercado'],['honCart','Honorários'],['hJur','Jurídico da holding'],['pgblAliq','Alíquota do IR (PGBL)'],['pgblAnos','Anos de aporte no PGBL']];
   // demais percentuais lidos pelo motor: vazio não pode virar NaN (que aparecia como R$ 0 e liberava o PDF)
-  const rotulo = id => { const l = document.querySelector('label[for="' + id + '"]'); return l ? l.textContent.trim() : id; };
+  const rotulo = id => {
+    const l = document.querySelector('label[for="' + id + '"]');
+    if(!l) return id;
+    const c = l.cloneNode(true); c.querySelectorAll('button').forEach(b => b.remove());   // tira o botão "?"
+    return c.textContent.trim();
+  };
   ['dCusto','hItbi','hCart','escPct','custasPct','regPct','multa','taxaAdm','irAplic','margem','honJud','honLit','hIva','wlGanho']
     .forEach(id => campos.push([id, rotulo(id)]));
   if(inp.exterior > 0) ['oCustoExt','oImpExt'].forEach(id => campos.push([id, rotulo(id)]));
