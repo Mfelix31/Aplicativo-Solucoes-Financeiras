@@ -606,7 +606,11 @@
    * Retorna null se não houver empate entre 0% e 40% a.a.
    */
   function taxaEquilibrio(e, idA, idB, H) {
-    const dif = t => patrimonioComTaxa(e, t, idA, H) - patrimonioComTaxa(e, t, idB, H);
+    // caminho ausente ou inválido: sem empate (antes, null − null = 0 fazia a bissecção devolver ~0% a.a.)
+    const dif = t => {
+      const a = patrimonioComTaxa(e, t, idA, H), b = patrimonioComTaxa(e, t, idB, H);
+      return a === null || b === null ? NaN : a - b;
+    };
     let lo = 0, hi = 0.40;
     let dlo = dif(lo), dhi = dif(hi);
     if (!isFinite(dlo) || !isFinite(dhi) || dlo * dhi > 0) return null;
