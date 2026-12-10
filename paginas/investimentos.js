@@ -611,7 +611,27 @@ function calcularReferencias(pv, aporte, dias, cdi, valorFinalSim){
   $('s_refTable').innerHTML = html;
   $('s_refNote').textContent = 'Poupança: 0,5% a.m. + TR (Selic acima de 8,5% a.a.), rendimento só em meses completos, isenta de IR' +
     (mTot === 0 ? ' — com prazo menor que 1 mês, não rende' : '') + '. CDB e Tesouro Selic: IR regressivo e IOF. Tesouro Selic: Selic considerada como CDI + 0,10 p.p.; taxa de custódia da B3 de 0,20% a.a. sobre o que exceder R$ 10 mil por CPF (estimativa). ' +
-    'TR de referência: 0,1690% a.m. (01/09 a 01/10/2026, Banco Central) — ajuste se necessário.' + (aporte > 0 ? ' Com aportes, a rentabilidade anual da tabela considera o tempo que cada aporte ficou aplicado (taxa interna de retorno).' : '') + (typeof taxaCdb !== 'number' ? ' CDB e Tesouro Selic usam o CDI projetado por ano.' : '');
+    trOrigem + ' — ajuste se necessário.' + (aporte > 0 ? ' Com aportes, a rentabilidade anual da tabela considera o tempo que cada aporte ficou aplicado (taxa interna de retorno).' : '') + (typeof taxaCdb !== 'number' ? ' CDB e Tesouro Selic usam o CDI projetado por ano.' : '');
+}
+
+/* ---------------- TR (poupança) ----------------
+   Abre com a TR de referência (identificada com o período) e troca pela TR mais recente do Banco Central
+   (SGS 226) quando a consulta responde, se o planejador ainda não tiver digitado outra. */
+let trOrigem = 'TR de referência: 0,1689% a.m. (mediana dos períodos iniciados entre 21/11 e 09/12/2026, Banco Central, série 226)';
+let trEditada = false;
+['s_refTr','c_poup_tr'].forEach(id => $(id).addEventListener('input', ()=>{ trEditada = true; trOrigem = 'TR informada manualmente'; }));
+function buscarTR(){
+  if(!window.BCB || !BCB.trMensal) return;
+  BCB.trMensal().then(r => {
+    if(trEditada) return;
+    const v = +r.valor.toFixed(4);
+    $('s_refTr').value = v; $('c_poup_tr').value = v;
+    trOrigem = 'TR de ' + fmtPct(v, 4) + ' a.m.: mediana dos ' + r.n + ' períodos mensais iniciados entre ' + r.de + ' e ' + r.ate + ' (Banco Central, série 226)';
+    calcularSimulacao(); calcularComparacao();
+  }).catch(err => {
+    trOrigem += ' — a TR atual não pôde ser consultada agora (' + (err && err.name === 'AbortError' ? 'sem resposta a tempo' : 'rede ou formato') + ')';
+    calcularSimulacao();
+  });
 }
 
 /* ---------------- TEXTOS DOS PRODUTOS ---------------- */
@@ -994,7 +1014,7 @@ function calcularComparacao(){
 function atualizarInfoPoupanca(){
   const rp = rendimentoPoupanca(parseFloat($('c_cdi').value) || 0, parseFloat($('c_poup_tr').value) || 0);
   const regra = rp.regra === 'fixa' ? 'Selic ≈ ' + fmtPct(rp.selic) + ' a.a. (acima de 8,5%): 0,5% a.m. + TR' : 'Selic ≈ ' + fmtPct(rp.selic) + ' a.a. (até 8,5%): 70% da Selic + TR';
-  $('c_poup_info').textContent = 'Rendimento estimado: ' + fmtPct(rp.taxaMensal, 4) + ' a.m. — ' + regra + '. A TR é uma estimativa do Banco Central e muda a cada mês.';
+  $('c_poup_info').textContent = 'Rendimento estimado: ' + fmtPct(rp.taxaMensal, 4) + ' a.m. — ' + regra + '. ' + trOrigem + '. A TR muda a cada mês.';
 }
 $('c_poup_tr').addEventListener('input', atualizarInfoPoupanca);
 $('c_poup_tr').addEventListener('change', calcularComparacao);
@@ -1093,3 +1113,4 @@ $('c_prazo').addEventListener('change', calcularComparacao);
 $('c_prazoUnidade').addEventListener('change', calcularComparacao);
 selecionarTipo('lca');
 selecionarParComparacao('lca');
+buscarTR();

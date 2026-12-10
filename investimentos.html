@@ -96,13 +96,13 @@
         <div class="field">
           <label for="s_ipca">IPCA acumulado 12m (% ao ano)</label>
           <div class="row-input">
-            <input type="number" id="s_ipca" value="4.44" min="0" step="0.01">
+            <input type="number" id="s_ipca" value="4.63" min="0" step="0.01">
             <span class="suffix">% a.a.</span>
           </div>
         </div>
         <button class="ghost" id="s_btnIpca" type="button">Buscar IPCA atual</button>
       </div>
-      <div class="cdi-status" id="s_ipcaStatus">Valor de referência (jul/2026). Usado para calcular a rentabilidade real.</div>
+      <div class="cdi-status" id="s_ipcaStatus">Valor de referência (IPCA de 12 meses até out/2026, IBGE). Usado para calcular a rentabilidade real.</div>
 
       <div class="idx-switch" id="s_idxSwitch" style="--accent: var(--gold);">
         <div class="seg-opt active" data-idx="pos">Pós-fixado (% do CDI)</div>
@@ -202,7 +202,7 @@
           </div>
           <div class="field">
             <label for="s_refTr">TR mensal (poupança)</label>
-            <div class="row-input"><input type="number" id="s_refTr" value="0.1690" min="0" step="0.0001"><span class="suffix">% a.m.</span></div>
+            <div class="row-input"><input type="number" id="s_refTr" value="0.1689" min="0" step="0.0001"><span class="suffix">% a.m.</span></div>
           </div>
         </div>
         <div class="ref-scroll"><table class="ref-table" id="s_refTable"></table></div>
@@ -295,13 +295,13 @@
         <div class="field">
           <label for="c_ipca">IPCA acumulado 12m (% ao ano)</label>
           <div class="row-input">
-            <input type="number" id="c_ipca" value="4.44" min="0" step="0.01">
+            <input type="number" id="c_ipca" value="4.63" min="0" step="0.01">
             <span class="suffix">% a.a.</span>
           </div>
         </div>
         <button class="ghost" id="c_btnIpca" type="button">Buscar IPCA atual</button>
       </div>
-      <div class="cdi-status" id="c_ipcaStatus">Valor de referência (jul/2026). Usado para calcular a rentabilidade real.</div>
+      <div class="cdi-status" id="c_ipcaStatus">Valor de referência (IPCA de 12 meses até out/2026, IBGE). Usado para calcular a rentabilidade real.</div>
 
       <div class="dual-block">
         <div class="field-block" id="c_lca_block" style="--accent: var(--gold);">
@@ -319,7 +319,7 @@
           </div>
           <div class="field hidden" id="c_poup_block">
             <label for="c_poup_tr">TR mensal (poupança)</label>
-            <div class="row-input"><input type="number" id="c_poup_tr" value="0.1690" min="0" step="0.0001"><span class="suffix">% a.m.</span></div>
+            <div class="row-input"><input type="number" id="c_poup_tr" value="0.1689" min="0" step="0.0001"><span class="suffix">% a.m.</span></div>
             <div class="cdi-status" id="c_poup_info"></div>
           </div>
           <div class="field hidden" id="c_lca_preBlock">

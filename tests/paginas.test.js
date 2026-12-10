@@ -82,4 +82,14 @@ test('valores de referência da página inicial são os mesmos dos simuladores',
   const ipca = ler('investimentos.html').match(/id="s_ipca" value="([0-9.]+)"/);
   assert.equal(+ipca[1], ref.ipca12m.valor);
   assert.match(ler('investimentos.html'), new RegExp(ref.metaSelic.data.replace(/\//g, '\\/')));
+  // IPCA citado no Planejamento (dica do campo e PDF) e TR padrão do Simulador acompanham a referência
+  const ipcaTxt = ref.ipca12m.valor.toFixed(2).replace('.', ',') + '%';
+  for (const [arq, onde] of [['planejamento.html', 'dica da inflação'], ['paginas/planejamento.js', 'PDF']]) {
+    assert.ok(ler(arq).includes(ipcaTxt) && ler(arq).includes(ref.ipca12m.mesRef), `${arq} (${onde}): IPCA de referência diferente de ${ipcaTxt} ${ref.ipca12m.mesRef}`);
+  }
+  for (const id of ['s_refTr', 'c_poup_tr']) {
+    const tr = ler('investimentos.html').match(new RegExp('id="' + id + '" value="([0-9.]+)"'));
+    assert.equal(+tr[1], ref.trMensal.valor, `investimentos.html: ${id} difere da TR de referência`);
+  }
+  assert.ok(ler('paginas/investimentos.js').includes(ref.trMensal.valor.toFixed(4).replace('.', ',') + '% a.m.'), 'texto da TR de referência no Simulador');
 });
