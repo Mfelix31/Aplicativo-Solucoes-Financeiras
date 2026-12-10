@@ -87,8 +87,8 @@ function linhaBem(b){
   const tr = document.createElement('tr');
   tr.innerHTML = '<td><select class="bem-tipo" aria-label="Tipo do bem">' + Object.keys(TIPO_BEM).map(k => '<option value="' + k + '"' + (k === b.tipo ? ' selected' : '') + '>' + TIPO_BEM[k] + '</option>').join('') + '</select></td>' +
     '<td><select class="bem-uf" aria-label="Estado onde fica">' + opcoesUF(b.uf || $('uf').value) + '</select></td>' +
-    '<td><input class="bem-qtd" type="number" min="0" step="1" value="' + (Number(b.qtd) || 1) + '" aria-label="Quantidade"></td>' +
-    '<td><input class="bem-valor money" type="text" inputmode="decimal" value="' + moeda(Number(b.valor) || 0) + '" aria-label="Valor de mercado hoje"></td>' +
+    '<td><input class="bem-qtd" type="number" min="1" step="1" value="' + Math.max(1, Math.min(9999, Math.round(Number(b.qtd)) || 1)) + '" aria-label="Quantidade"></td>' +
+    '<td><input class="bem-valor money" type="text" inputmode="decimal" value="' + moeda(Math.max(0, Number(b.valor) || 0)) + '" aria-label="Valor de mercado hoje"></td>' +
     '<td><button type="button" class="bem-rem" title="Remover" aria-label="Remover bem">×</button></td>';
   mascara(tr.querySelector('.bem-valor'));
   return tr;
@@ -719,8 +719,12 @@ function renderAlertas(){
   const {r, inp} = ultimo, e = r.entrada, s = inp.sinais, v = venc(r), out = [];
   const total = e.imoveis + e.aplicacoes + e.previdencia + e.empresa + e.exterior;
   void total;
-  const est = T.ESTADOS[e.uf], idadeTab = mesesDesde(est.revisadoEm);
-  if(idadeTab > LIMITE_MESES_TABELA) out.push('<b>Tabela de ITCMD revisada há ' + idadeTab + ' meses:</b> a última conferência de ' + est.nome + ' foi em ' + est.revisadoEm.split('-').reverse().join('/') + '. Confira se a lei ou a unidade fiscal mudaram antes de apresentar.');
+  // tabela de ITCMD antiga: domicílio e todo estado onde há bem informado
+  const ufsCaso = [...new Set([e.uf].concat(Object.keys(e.imoveisPorUF || {})))].filter(uf => T.ESTADOS[uf]);
+  ufsCaso.forEach(uf => {
+    const est = T.ESTADOS[uf], idadeTab = mesesDesde(est.revisadoEm);
+    if(idadeTab > LIMITE_MESES_TABELA) out.push('<b>Tabela de ITCMD revisada há ' + idadeTab + ' meses:</b> a última conferência de ' + esc(est.nome) + ' foi em ' + est.revisadoEm.split('-').reverse().join('/') + '. Confira se a lei ou a unidade fiscal mudaram antes de apresentar.');
+  });
   if(v && (v.cfg.X > 0 || e.previdencia > 0)){
     const prev = e.previdencia + (v.cfg.X || 0);
     out.push('<b>Previdência e legítima:</b> metade da herança (' + fmtBRL0(r.base.legitima) + ') é dos herdeiros necessários (Código Civil, art. 1.846). Previdência com beneficiários diferentes deles pode ser questionada. <b>Sem ITCMD em todos os estados</b> (STF, Tema 1.214; LC 227/2026, art. 150), mas o Fisco pode cobrar quando vê planejamento abusivo: aportes grandes perto do falecimento, com idade avançada ou doença já conhecida, ou desproporcionais ao patrimônio. Aportes regulares e com antecedência dão mais segurança.' +
@@ -742,7 +746,6 @@ function renderAlertas(){
   if(s.conflito) out.push('<b>Risco de conflito:</b> testamento e regras de governança reduzem disputas. Uma holding com acordo de sócios pode compensar mesmo sem vencer nos números; avalie com advogado.');
   if(s.empresa) out.push('<b>Empresa operacional:</b> a sucessão da gestão (quem decide) costuma pesar mais que o imposto. Holding com governança pode se justificar por esse motivo.');
   if(e.aluguelMensal > 0) out.push('<b>ITBI:</b> holding com atividade imobiliária preponderante (locação) não tem a imunidade do ITBI na integralização; e a imunidade não alcança o valor acima do capital (STF, Tema 796).');
-  const ufsCaso = [...new Set([e.uf].concat(Object.keys(e.imoveisPorUF || {})))];
   ufsCaso.forEach(u => { const est = T.ESTADOS[u]; if(est && est.alerta) out.push('<b>' + est.nome + (u === e.uf ? ' (domicílio)' : ' (imóveis)') + ':</b> ' + est.alerta); });
   if(ufsCaso.length > 1) out.push('<b>Bens em mais de um estado:</b> o ITCMD dos imóveis é pago a cada estado onde ficam, com a tabela de cada um; o inventário é aberto no domicílio, mas avaliação e guias seguem as regras de cada Sefaz.');
   if(e.rebanho > 0) out.push('<b>Rebanho:</b> gado e outros animais são bens móveis: pagam ITCMD no estado de domicílio (mesmo que estejam em fazenda de outro estado), acompanham a inflação na simulação e não entram na holding nem na doação simuladas. O inventário exige a avaliação do rebanho (nota de produtor e cadastro na defesa sanitária animal).');
@@ -922,37 +925,52 @@ function abrirArquivo(arquivo){
   if(!arquivo) return;
   if(arquivo.size > 200000){ msgArquivo('Arquivo grande demais para uma simulação.', 'erro'); return; }
   const leitor = new FileReader();
+  leitor.onerror = () => msgArquivo('Não foi possível ler o arquivo. Tente de novo ou escolha outro.', 'erro');
   leitor.onload = () => {
-    let d;
-    try { d = JSON.parse(leitor.result); } catch(err){ msgArquivo('O arquivo não é uma simulação válida.', 'erro'); return; }
-    if(!d || d.modulo !== 'sucessao' || typeof d.campos !== 'object'){ msgArquivo('Este arquivo não é uma simulação do Planejamento Sucessório.', 'erro'); return; }
-    let aplicados = 0;
-    camposDaTela().forEach(el => {
-      if(!Object.prototype.hasOwnProperty.call(d.campos, el.id)) return;
-      const v = d.campos[el.id];
-      if(el.type === 'checkbox') el.checked = v === true;
-      else if(el.tagName === 'SELECT'){ if([...el.options].some(o => o.value === String(v))) el.value = String(v); else return; }
-      else el.value = String(v).slice(0, 40);
-      aplicados++;
-    });
-    itbiTocado = !!(d.tocados && d.tocados.itbi); mesesTocado = !!(d.tocados && d.tocados.meses); pgblTocado = !!(d.tocados && d.tocados.pgbl);
-    if(Array.isArray(d.bens)) desenharBens(d.bens.filter(b => b && TIPO_BEM[b.tipo] && T.ESTADOS[b.uf]).slice(0, 60));
-    else if(d.campos.imoveis){   // arquivo da versão anterior: imóveis num campo só, no estado de domicílio
-      const v = lerMoeda({ value: String(d.campos.imoveis) });
-      desenharBens([{ tipo: 'urbano', uf: $('uf').value, qtd: parseInt(d.campos.nImoveis, 10) || 1, valor: v }]);
+    // Qualquer erro ao aplicar o arquivo vira mensagem: o botão nunca "não faz nada" em silêncio.
+    try { aplicarArquivo(leitor.result); }
+    catch(err){
+      console.error(err);
+      msgArquivo('O arquivo não pôde ser aberto por inteiro (' + (err && err.message || err) + '). Confira os campos antes de usar o resultado.', 'erro');
     }
-    // arquivo de antes do custo pela lei (01/11/2026): reabre com o percentual fixo, para reproduzir o resultado salvo
-    if(!Object.prototype.hasOwnProperty.call(d.campos, 'custoModo')) $('custoModo').value = 'fixo';
-    ufHonorarios = $('uf').value;   // mantém os honorários do arquivo
-    if(['vigente', 'reforma', 'estresse'].includes(d.regime)){
-      seg.regime = d.regime;
-      $('segRegime').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === d.regime));
-    }
-    $('segCenario').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === $('rentab').value));
-    recalcular();
-    msgArquivo('Simulação de ' + (d.salvoEm || 'data não informada').split('-').reverse().join('/') + ' aberta (' + aplicados + ' campos).', 'ok');
   };
   leitor.readAsText(arquivo);
+}
+const objetoSimples = o => !!o && typeof o === 'object' && !Array.isArray(o);
+function aplicarArquivo(texto){
+  let d;
+  try { d = JSON.parse(texto); } catch(err){ msgArquivo('O arquivo não é uma simulação válida.', 'erro'); return; }
+  if(!objetoSimples(d) || d.modulo !== 'sucessao' || !objetoSimples(d.campos)){ msgArquivo('Este arquivo não é uma simulação do Planejamento Sucessório.', 'erro'); return; }
+  if(typeof d.versao === 'number' && d.versao > VERSAO_ARQUIVO){ msgArquivo('Este arquivo foi salvo por uma versão mais nova da ferramenta. Atualize a página e tente de novo.', 'erro'); return; }
+  const salvoEm = typeof d.salvoEm === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.salvoEm) ? d.salvoEm.split('-').reverse().join('/') : 'data não informada';
+  let aplicados = 0;
+  camposDaTela().forEach(el => {
+    if(!Object.prototype.hasOwnProperty.call(d.campos, el.id)) return;
+    const v = d.campos[el.id];
+    if(el.type === 'checkbox'){ el.checked = v === true; aplicados++; return; }
+    if(v === null || typeof v === 'object') return;           // só texto, número ou booleano
+    if(el.tagName === 'SELECT'){ if([...el.options].some(o => o.value === String(v))) el.value = String(v); else return; }
+    else el.value = String(v).slice(0, 40);
+    aplicados++;
+  });
+  const t = objetoSimples(d.tocados) ? d.tocados : {};
+  itbiTocado = t.itbi === true; mesesTocado = t.meses === true; pgblTocado = t.pgbl === true;
+  if(Array.isArray(d.bens)) desenharBens(d.bens.filter(b => objetoSimples(b) && TIPO_BEM[b.tipo] && T.ESTADOS[b.uf]).slice(0, 60));
+  else if(d.campos.imoveis){   // arquivo da versão anterior: imóveis num campo só, no estado de domicílio
+    const v = lerMoeda({ value: String(d.campos.imoveis) });
+    desenharBens([{ tipo: 'urbano', uf: $('uf').value, qtd: parseInt(d.campos.nImoveis, 10) || 1, valor: v }]);
+  }
+  // arquivo de antes do custo pela lei (01/11/2026): reabre com o percentual fixo, para reproduzir o resultado salvo
+  if(!Object.prototype.hasOwnProperty.call(d.campos, 'custoModo')) $('custoModo').value = 'fixo';
+  ufHonorarios = $('uf').value;   // mantém os honorários do arquivo
+  if(['vigente', 'reforma', 'estresse'].includes(d.regime)){
+    seg.regime = d.regime;
+    $('segRegime').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === d.regime));
+  }
+  $('segCenario').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === $('rentab').value));
+  recalcular();
+  msgArquivo('Simulação de ' + salvoEm + ' aberta (' + aplicados + ' campos).' +
+    ($('resultados').classList.contains('stale') ? ' Alguns campos precisam de revisão (veja o aviso acima).' : ''), 'ok');
 }
 
 /* =========================================================================
