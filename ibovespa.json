@@ -1,0 +1,106 @@
+{
+  "indice": "Ibovespa",
+  "unidade": "pontos",
+  "fonte": "B3 — Índice Bovespa, estatísticas históricas (fechamento diário)",
+  "link": "https://b3.com.br/en_us/market-data-and-indices/indices/broad-indices/indice-ibovespa-ibovespa-historic-statistics.htm",
+  "fechamento": {
+    "data": "2026-12-09",
+    "valor": 168112.33
+  },
+  "anterior": {
+    "data": "2026-12-08",
+    "valor": 167726.17
+  },
+  "variacao": 0.002302324079778151,
+  "ultimos": [
+    {
+      "data": "2026-11-09",
+      "valor": 172236.05
+    },
+    {
+      "data": "2026-11-10",
+      "valor": 171336.99
+    },
+    {
+      "data": "2026-11-11",
+      "valor": 172060.43
+    },
+    {
+      "data": "2026-11-12",
+      "valor": 171324.31
+    },
+    {
+      "data": "2026-11-13",
+      "valor": 172457.76
+    },
+    {
+      "data": "2026-11-16",
+      "valor": 169295.41
+    },
+    {
+      "data": "2026-11-17",
+      "valor": 169816.64
+    },
+    {
+      "data": "2026-11-18",
+      "valor": 167537.95
+    },
+    {
+      "data": "2026-11-19",
+      "valor": 166376.43
+    },
+    {
+      "data": "2026-11-23",
+      "valor": 164796.05
+    },
+    {
+      "data": "2026-11-24",
+      "valor": 164089.81
+    },
+    {
+      "data": "2026-11-25",
+      "valor": 166684.61
+    },
+    {
+      "data": "2026-11-26",
+      "valor": 176799.84
+    },
+    {
+      "data": "2026-11-27",
+      "valor": 176573.35
+    },
+    {
+      "data": "2026-11-30",
+      "valor": 178348.24
+    },
+    {
+      "data": "2026-12-01",
+      "valor": 174631.18
+    },
+    {
+      "data": "2026-12-02",
+      "valor": 172625.31
+    },
+    {
+      "data": "2026-12-03",
+      "valor": 170703.08
+    },
+    {
+      "data": "2026-12-04",
+      "valor": 170284.48
+    },
+    {
+      "data": "2026-12-07",
+      "valor": 168866.78
+    },
+    {
+      "data": "2026-12-08",
+      "valor": 167726.17
+    },
+    {
+      "data": "2026-12-09",
+      "valor": 168112.33
+    }
+  ],
+  "consultadoEm": "2026-12-10T09:58:18.679Z"
+}
