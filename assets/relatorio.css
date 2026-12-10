@@ -1,0 +1,49 @@
+/*
+ * Relatórios em PDF (impressão) — visual comum dos PDFs de todas as páginas.
+ * Os PDFs saem do conteúdo montado em #printArea (Consultoria) ou em .print-active (Simulador).
+ * Visual "private" (dez/2026): papel branco, títulos em Source Serif, petróleo como cor de texto,
+ * filetes de latão, tabelas com linhas finas, sem faixas coloridas. Saem claros mesmo no tema escuro.
+ * Cabeçalho e rodapé de toda página (uso exclusivo, confidencialidade e numeração) ficam nas margens
+ * da folha (@page). Regras que só uma página usa continuam no CSS da própria página.
+ * Carregar depois do CSS da página.
+ */
+@media print{
+  @page{
+    size:A4; margin:20mm 15mm 20mm;
+    @top-left{content:'Inteligência Financeira'; font:600 9pt 'Source Serif', Georgia, serif; color:#0E2A30; vertical-align:bottom; padding-bottom:3mm; border-bottom:.5pt solid #A88B52;}
+    @top-right{content:'Documento de uso exclusivo do cooperado'; font:8pt Arial, Helvetica, sans-serif; color:#566A6E; vertical-align:bottom; padding-bottom:3mm; border-bottom:.5pt solid #A88B52;}
+    @bottom-left{content:'Confidencial. Simulação educativa: não é extrato, oferta nem promessa de rentabilidade.'; font:7.5pt Arial, Helvetica, sans-serif; color:#566A6E; vertical-align:top; padding-top:3mm;}
+    @bottom-right{content:'Página ' counter(page) ' de ' counter(pages); font:7.5pt Arial, Helvetica, sans-serif; color:#566A6E; vertical-align:top; padding-top:3mm;}
+  }
+  body{background:#fff !important; padding:0 !important;}
+
+  :is(#printArea, .print-active){display:block !important; color:#0E2A30; background:#fff; padding:0; font-family:Arial, Helvetica, sans-serif; font-size:10.5pt; line-height:1.5;}
+  :is(#printArea, .print-active) *{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+
+  /* abertura do documento: selo discreto, título em serifa e filete de latão */
+  :is(#printArea, .print-active) .pr-badge{display:inline-block; background:transparent; color:#7A6334; border:none; border-radius:0; padding:0; margin:0 0 6px; font:400 8.5pt Arial, Helvetica, sans-serif; letter-spacing:.02em;}
+  :is(#printArea, .print-active) h1{font-family:'Source Serif', Georgia, serif; font-weight:500; font-size:24pt; line-height:1.15; letter-spacing:-.01em; color:#0E2A30; background:none; padding:0 0 10px; margin:0; border-radius:0; border-bottom:1pt solid #A88B52;}
+  :is(#printArea, .print-active) .pr-sub{color:#41555A; font-size:9pt; margin:8px 0 18px;}
+
+  /* seções */
+  :is(#printArea, .print-active) h2{font-family:'Source Serif', Georgia, serif; font-weight:560; font-size:13pt; color:#0E2A30; margin:20px 0 8px; padding:0 0 5px; border-bottom:.75pt solid #D5DBD7; break-after:avoid;}
+
+  /* tabelas: linhas finas, sem listras coloridas */
+  :is(#printArea, .print-active) table{width:100%; border-collapse:collapse; break-inside:avoid;}
+  :is(#printArea, .print-active) :is(td, th){padding:5px 6px; border-bottom:.5pt solid #D5DBD7; vertical-align:top; background:transparent;}
+  :is(#printArea, .print-active) th, :is(#printArea, .print-active) tr.pr-head-row td{font-size:8.5pt; font-weight:600; color:#41555A; background:transparent; border-bottom:.75pt solid #0E2A30;}
+  :is(#printArea, .print-active) td.k{color:#41555A;}
+  :is(#printArea, .print-active) td.v{font-weight:600;}
+  :is(#printArea, .print-active) .ok{color:#3E6B3A; font-weight:600;}
+  :is(#printArea, .print-active) .no{color:#9E3A32; font-weight:600;}
+  :is(#printArea, .print-active) tr.pr-total td{border-top:.75pt solid #0E2A30; border-bottom:none; font-size:12pt; color:#0E2A30;}
+
+  /* conclusão, gráfico, notas e avisos */
+  :is(#printArea, .print-active) :is(.pr-concl, .pr-verdict){background:#F6F7F5; border:none; border-left:1.5pt solid #A88B52; border-radius:0; padding:9px 12px; color:#0E2A30;}
+  :is(#printArea, .print-active) .pr-chart{border:.5pt solid #D5DBD7; border-radius:0;}
+  :is(#printArea, .print-active) :is(.pr-legend, .pr-note){color:#41555A;}
+  :is(#printArea, .print-active) .pr-aviso{background:#F6F7F5; border:none; border-left:1.5pt solid #A88B52; border-radius:0; padding:9px 12px; margin-top:18px; font-size:8.5pt; color:#41555A; break-inside:avoid;}
+  :is(#printArea, .print-active) .pr-aviso strong{color:#0E2A30;}
+  :is(#printArea, .print-active) .pr-footer{margin-top:12px; font-size:7.5pt; color:#566A6E;}
+  :is(#printArea, .print-active) .bloco{break-inside:avoid;}
+}

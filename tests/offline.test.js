@@ -17,7 +17,7 @@ test('sw.js: todo arquivo da lista existe', () => {
 
 test('sw.js: guarda as 5 páginas e todo script e estilo que elas carregam', () => {
   const usados = new Set(PAGINAS);
-  for (const p of PAGINAS) for (const m of ler(p).matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css))"/g)) usados.add(m[1]);
+  for (const p of PAGINAS) for (const m of ler(p).matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|woff2))"/g)) usados.add(m[1]);
   // carregados por código: pdf.js (Aquisição) e o arquivo do Ibovespa (início)
   ['assets/vendor/pdfjs/pdf.min.mjs', 'assets/vendor/pdfjs/pdf.worker.min.mjs', 'dados/ibovespa.json'].forEach(f => usados.add(f));
   const faltam = [...usados].filter(f => !lista.includes(f));

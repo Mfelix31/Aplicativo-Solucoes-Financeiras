@@ -37,7 +37,9 @@ O fechamento diário do Ibovespa é gravado pela automação no ramo `dados`, se
 ### CSS
 
 - Cores **sempre pelos tokens** de `assets/base.css` (`--ink`, `--panel`, `--line`, `--red`…), para funcionar nos temas claro e escuro. Cor fixa só quando o fundo é sempre o mesmo (a faixa verde-escura da marca, por exemplo).
-- Fonte Arial em todo o app. Textos com contraste mínimo de 4,5:1.
+- **Visual "private"** (dez/2026): petróleo como base, latão (`--latao`) só em filetes finos, cantos com `var(--r)` (2px) e sem sombras. Turquesa, verde e roxo da marca ficam para os dados (produtos, cenários e caminhos nos gráficos).
+- Títulos (`h1`, `h2` e títulos de seção) em Source Serif (`var(--f-titulo)`, guardada em `assets/vendor/fontes`); textos e números em Arial, com algarismos de largura igual. Textos com contraste mínimo de 4,5:1 nos dois temas.
+- PDFs: o visual comum fica em `assets/relatorio.css` (cabeçalho de uso exclusivo, rodapé de confidencialidade e numeração de páginas); o CSS da página guarda só o que é dela.
 - O que é comum vai para `assets/`; o que é de uma página, para `paginas/<página>.css`.
 
 ### JavaScript
