@@ -1,0 +1,130 @@
+// Testes de tela: abrem cada página num navegador de verdade e conferem o que o usuário vê.
+// Complementam os testes dos motores (tests/), que não passam pela tela.
+// A internet fica bloqueada (as páginas usam os valores de referência identificados), exceto onde
+// o teste simula a resposta do Banco Central. Rodar: npm run test:tela
+const { test, expect } = require('@playwright/test');
+
+const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html'];
+
+/** bloqueia tudo que não é o próprio site e junta os erros de JavaScript da página */
+async function abrir(page, pagina, { rotas } = {}) {
+  const erros = [];
+  page.on('pageerror', e => erros.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
+  await page.route(url => !/^http:\/\/localhost:8123\//.test(url.href), r => r.abort());
+  if (rotas) for (const [padrao, corpo] of rotas) await page.route(padrao, r => r.fulfill({ json: corpo }));
+  await page.goto('/' + pagina);
+  await page.waitForTimeout(800);
+  return erros;
+}
+/** muda o valor de um campo (mesmo escondido em seção recolhida) e avisa a página */
+const preencher = (page, id, valor) => page.evaluate(([i, v]) => {
+  const el = document.getElementById(i); el.value = v;
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}, [id, valor]);
+const textoDaPagina = page => page.evaluate(() => document.body.innerText);
+
+for (const pagina of PAGINAS) {
+  test(`${pagina}: abre sem erro de JavaScript e sem NaN, Infinity ou undefined na tela`, async ({ page }) => {
+    const erros = await abrir(page, pagina);
+    // mostra todas as etapas para conferir também os resultados
+    await page.evaluate(() => document.querySelectorAll('[id^="step-"]').forEach(s => { s.hidden = false; s.style.display = 'block'; }));
+    const texto = await textoDaPagina(page);
+    expect(texto).not.toMatch(/\bNaN\b|Infinity|undefined/);
+    expect(erros).toEqual([]);
+  });
+
+  test(`${pagina}: no celular (390 px) não há rolagem para o lado`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await abrir(page, pagina);
+    const sobra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(sobra).toBeLessThanOrEqual(1);
+  });
+}
+
+test('início: sem internet mostra os valores de referência identificados com a data', async ({ page }) => {
+  await abrir(page, 'index.html');
+  await expect(page.locator('#indSelicData')).toContainText('referência de');
+  await expect(page.locator('#indIpcaData')).toContainText('referência até');
+  await expect(page.locator('#indFocus')).toHaveText('—');
+  // o Ibovespa ainda vem da cópia do próprio site; o resto, da referência
+  await expect(page.locator('#mesaEstado')).toHaveText(/indisponível|referência/);
+});
+
+test('início: Selic "vigente desde" é o início da taxa atual, mesmo com a série preenchida até a próxima reunião', async ({ page }) => {
+  const serie = [{ data: '15/09/2026', valor: '14.00' }, { data: '16/09/2026', valor: '14.00' },
+    { data: '17/09/2026', valor: '13.75' }, { data: '18/09/2026', valor: '13.75' }, { data: '09/12/2026', valor: '13.75' }];
+  await abrir(page, 'index.html', { rotas: [['**/bcdata.sgs.432/**', serie]] });
+  await expect(page.locator('#indSelic')).toHaveText('13,75%');
+  await expect(page.locator('#indSelicData')).toHaveText('vigente desde 17/09/2026');
+});
+
+test('início: valor fora da faixa plausível não entra como dado atual', async ({ page }) => {
+  await abrir(page, 'index.html', { rotas: [['**/bcdata.sgs.432/**', [{ data: '17/09/2026', valor: '1375' }]]] });
+  await expect(page.locator('#indSelicData')).toContainText('referência de');
+});
+
+test('Simulador: LCA com aporte mensal mostra a rentabilidade da taxa contratada (taxa interna de retorno)', async ({ page }) => {
+  await abrir(page, 'investimentos.html');
+  await preencher(page, 's_aporte', '1.000,00');
+  await page.click('#s_btnCalc');
+  const cdi = await page.inputValue('#s_cdi'), perc = await page.inputValue('#s_perc');
+  const esperado = (parseFloat(cdi) * parseFloat(perc) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+  await expect(page.locator('#s_panual')).toHaveText(esperado);
+});
+
+test('Simulador: CDI apagado bloqueia o cálculo em vez de virar 0%', async ({ page }) => {
+  await abrir(page, 'investimentos.html');
+  await preencher(page, 's_cdi', '');
+  await page.click('#s_btnCalc');
+  await expect(page.locator('#s_prazoMsg')).toContainText('Preencha o CDI');
+  await expect(page.locator('#s_resultsBlock')).toHaveClass(/stale/);
+});
+
+test('Simulador: sem internet, a TR e o CDI continuam identificados como referência', async ({ page }) => {
+  await abrir(page, 'investimentos.html');
+  await page.click('#s_btnCdi');
+  await expect(page.locator('#s_cdiStatus')).toContainText('valor de referência');
+  await expect(page.locator('#s_refNote')).toContainText('TR de referência');
+});
+
+test('Planejamento: renda desejada vazia bloqueia resultados e PDF', async ({ page }) => {
+  await abrir(page, 'planejamento.html');
+  await expect(page.locator('#btnPdf')).toBeEnabled();
+  await preencher(page, 'renda', '');
+  await page.waitForTimeout(400);
+  await expect(page.locator('#errBanner')).toHaveClass(/show/);
+  await expect(page.locator('#btnPdf')).toBeDisabled();
+});
+
+test('Aquisição: parcelas anuais por safra aparecem no card com o mês da 1ª parcela', async ({ page }) => {
+  const erros = await abrir(page, 'aquisicao.html');
+  await page.evaluate(() => document.querySelector('#segFinModo button[data-v="cet"]').click());
+  await preencher(page, 'finPer', '12');
+  await preencher(page, 'finPrazo', '120');
+  await page.waitForTimeout(500);
+  await expect(page.locator('#hintPer')).toContainText('10 parcelas anuais');
+  await page.click('.step-btn[data-step="3"]');
+  await page.waitForTimeout(400);
+  const texto = await textoDaPagina(page);
+  expect(texto).toMatch(/1ª parcela anual \(\w{3}\/\d{4}\)/);
+  expect(texto).not.toMatch(/\bNaN\b/);
+  expect(erros).toEqual([]);
+});
+
+test('Sucessão: percentual apagado (ITBI) bloqueia o resultado e o PDF com o nome do campo', async ({ page }) => {
+  await abrir(page, 'sucessao.html');
+  await expect(page.locator('#btnPdf')).toBeEnabled();
+  await preencher(page, 'hItbi', '');
+  await page.waitForTimeout(600);
+  await expect(page.locator('#errBanner')).toContainText('ITBI na integralização: preencha o campo.');
+  await expect(page.locator('#btnPdf')).toBeDisabled();
+});
+
+test('Sucessão: arquivo de simulação malformado gera mensagem, nunca falha em silêncio', async ({ page }) => {
+  await abrir(page, 'sucessao.html');
+  await page.setInputFiles('input[type=file]', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"modulo":"sucessao","campos":null}') });
+  await expect(page.locator('#arquivoMsg')).toContainText('não é uma simulação');
+  await page.setInputFiles('input[type=file]', { name: 'y.json', mimeType: 'application/json', buffer: Buffer.from('{"modulo":"sucessao","salvoEm":123,"campos":{"idade":"60"}}') });
+  await expect(page.locator('#arquivoMsg')).toContainText('data não informada');
+});

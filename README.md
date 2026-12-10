@@ -22,7 +22,7 @@ Todas as páginas têm o guia **Como usar**, o botão **?** em cada campo e o te
 
 ```bash
 # na pasta do projeto
-python3 -m http.server 8000      # ou: npx serve
+node scripts/servidor.js         # ou: python3 -m http.server 8000
 # abra http://localhost:8000
 ```
 
@@ -31,10 +31,13 @@ Abrir o `index.html` direto do disco também funciona, mas o navegador pode bloq
 ## Testes
 
 ```bash
-npm test          # Node 18 ou mais novo; não há dependências para instalar
+npm test                 # motores e estrutura: Node 18 ou mais novo, sem instalar nada
+npm install              # só para os testes de tela (instala o Playwright)
+npx playwright install chromium
+npm run test:tela        # abre as 5 páginas num navegador e confere o que aparece na tela
 ```
 
-Os testes conferem os motores de cálculo (contra a planilha e as propostas reais do Sicoob), a leitura dos PDFs, a estrutura das páginas e os textos de ajuda. Rodam sozinhos no GitHub a cada envio (Actions → **Testes**).
+Os testes conferem os motores de cálculo (contra a planilha e as propostas reais do Sicoob), a leitura dos PDFs, a estrutura das páginas e os textos de ajuda. Os testes de tela abrem cada página sem internet e conferem que não há erro de JavaScript, NaN na tela, rolagem lateral no celular nem resultado liberado com campo vazio. Os dois rodam sozinhos no GitHub a cada envio (Actions → **Testes**).
 
 ## Estrutura
 
@@ -44,7 +47,8 @@ paginas/          estilo, lógica e textos de ajuda de cada página
 assets/           o que é compartilhado: tema, formatação, gráfico, Banco Central, ajuda
 engine/           motores de cálculo (funções puras, testadas, sem tela)
 dados/            tabelas e referências (ITCMD, tábuas de mortalidade, Ibovespa)
-tests/            testes automáticos (node --test)
+tests/            testes automáticos dos motores e da estrutura (node --test)
+tests-tela/       testes de tela (Playwright)
 scripts/          rotinas usadas pelas automações do GitHub
 .github/          automações (testes, Ibovespa diário, revisão trimestral das tabelas)
 docs/             documentação técnica

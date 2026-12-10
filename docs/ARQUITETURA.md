@@ -78,7 +78,7 @@ O teste `tests/paginas.test.js` confere que todo arquivo referenciado existe; `t
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
-| `testes.yml` | A cada envio e pull request | `npm test`. Um X vermelho no commit indica teste quebrado. |
+| `testes.yml` | A cada envio e pull request | Dois jobs: `motores` (`npm test`) e `tela` (`npm run test:tela`, Playwright num Chromium). Um X vermelho no commit indica teste quebrado; se a tela falhar, o relatório fica nos artefatos da execução. |
 | `ibovespa.yml` | Dias úteis, depois do pregão (ou à mão) | Roda `scripts/atualizar-ibovespa.js`, que lê o fechamento publicado pela B3 e grava `dados/ibovespa.json`. Se a B3 mudar o formato, falha sem gravar. |
 | `revisao-dados.yml` | Dia 2 de jan, abr, jul e out (ou à mão) | Roda `scripts/verificar-dados.js` e abre uma issue com as tabelas do Sucessório a revisar. |
 

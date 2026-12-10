@@ -1,14 +1,36 @@
 # Roda os testes a cada envio ao GitHub. Se algo quebrar, o envio aparece com um X vermelho.
+# - motores: cálculos, dados e estrutura das páginas (npm test, sem dependências)
+# - tela: abre as 5 páginas num Chromium de verdade e confere o que o usuário vê (npm run test:tela)
 name: Testes
 on:
   push:
   pull_request:
 jobs:
-  testes:
+  motores:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm test
+  tela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:tela
+      - name: Relatório dos testes de tela (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-testes-tela
+          path: playwright-report/
+          retention-days: 14

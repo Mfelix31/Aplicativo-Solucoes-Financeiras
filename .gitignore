@@ -12,3 +12,7 @@ desktop.ini
 *.log
 *.tmp
 simulacao-*.json
+
+# Relatórios dos testes de tela
+playwright-report/
+test-results/
