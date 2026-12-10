@@ -84,7 +84,8 @@ const PARES = [
 const TAXAS_ESTRESSE = [0.08, 0.09, 0.10, 0.11, 0.12, 0.13, 0.14];
 /** seguro MIP por faixa de idade (proposta Sicoob/Tokio Marine, 23/10/2026): [idade até, % a.m.] */
 const MIP_PADRAO = [[45,0.0244],[50,0.0424],[55,0.0655],[60,0.0915],[65,0.1329],[70,0.2170],[75,0.3588],[80,0.5835]];
-const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+/** pdf.js 4.10.38 guardado no próprio site (assets/vendor/pdfjs/LEIAME.md): sem CDN e sem a falha CVE-2024-4367 */
+const PDFJS = 'assets/vendor/pdfjs/';
 
 /* =========================================================================
  * 3. Estado
@@ -346,6 +347,15 @@ function recalcular(){
   const atualAA = E.taxaAnualDeMensal(inp.taxaMesInicial);
   const taxas = TAXAS_ESTRESSE.filter(t => Math.abs(t - atualAA) > 0.002).concat([atualAA]).sort((a,b)=>a-b);
   const sens = E.sensibilidade(inp.e, taxas, H);
+  // rede de segurança: nenhum número inválido (NaN) chega à tela nem ao PDF
+  const invalido = Formato.primeiroInvalido({cenarios: r.cenarios, eq, sens, atualAA});
+  if(invalido){
+    console.error('Resultado com valor não numérico em', invalido, inp);
+    ultimo = null;
+    mostrarErros(['Algum campo ficou vazio ou com valor fora do esperado e o cálculo não fechou (' + invalido + '). Confira os valores informados.']);
+    renderDicas(inp);
+    return;
+  }
   ultimo = {inp, r, eq, sens, atualAA};
   renderDicas(inp);
   renderTudo();
@@ -820,21 +830,21 @@ function gerarPdf(){
  * 11. Importar simulações do Sicoob (PDF, opcional)
  * ========================================================================= */
 let pdfjsPromessa = null;
-/** carrega o pdf.js só quando o usuário importa um PDF */
+/** carrega o pdf.js (módulo ES) só quando o usuário importa um PDF */
 function carregarPdfjs(){
-  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-  if(!pdfjsPromessa) pdfjsPromessa = new Promise((ok, falha) => {
-    const sc = document.createElement('script');
-    sc.src = PDFJS + 'pdf.min.js';
-    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
-    sc.onerror = () => { pdfjsPromessa = null; falha(new Error('Não foi possível carregar o leitor de PDF.')); };
-    document.head.appendChild(sc);
-  });
+  if(!pdfjsPromessa){
+    const base = new URL(PDFJS, document.baseURI).href;
+    pdfjsPromessa = import(base + 'pdf.min.mjs').then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+      return lib;
+    }).catch(() => { pdfjsPromessa = null; throw new Error('Não foi possível carregar o leitor de PDF.'); });
+  }
   return pdfjsPromessa;
 }
 async function lerPdfSicoob(arquivo){
   const lib = await carregarPdfjs();
-  const doc = await lib.getDocument({data: new Uint8Array(await arquivo.arrayBuffer())}).promise;
+  // isEvalSupported: false — nenhum código é gerado a partir do conteúdo do PDF (defesa extra contra PDFs maliciosos)
+  const doc = await lib.getDocument({data: new Uint8Array(await arquivo.arrayBuffer()), isEvalSupported: false}).promise;
   const paginas = [];
   for(let p = 1; p <= doc.numPages; p++) paginas.push((await (await doc.getPage(p)).getTextContent()).items);
   return PropostasSicoob.ler(PropostasSicoob.linhasDeItens(paginas), {idadeAnos: num('finIdade')});

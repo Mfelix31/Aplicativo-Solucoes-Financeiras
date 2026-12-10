@@ -4,7 +4,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 
 ## Princípios
 
-- **Site estático, sem build.** HTML, CSS e JavaScript puros, publicados pelo GitHub Pages a partir do `main`. Nenhuma biblioteca é instalada; a única carregada de fora é o pdf.js, sob demanda, para importar PDFs na Estratégia de Aquisição.
+- **Site estático, sem build.** HTML, CSS e JavaScript puros, publicados pelo GitHub Pages a partir do `main`. Nenhuma biblioteca é instalada. A única de terceiros é o pdf.js (Mozilla), guardado no próprio site em `assets/vendor/pdfjs/` e carregado sob demanda para importar PDFs na Estratégia de Aquisição (veja o `LEIAME.md` da pasta).
 - **Cálculo separado da tela.** As regras financeiras ficam em `engine/`, em funções puras que rodam no navegador e no Node (para os testes). A página só lê os campos, chama o motor e desenha o resultado.
 - **Nada de dados pessoais.** O app pede só idade e números. Nada é enviado nem guardado fora do navegador; a única coisa lembrada é o tema e se as dicas das etapas estão ocultas.
 - **Dados com fonte e data.** Toda tabela ou referência de mercado registra de onde veio e quando foi conferida. Se uma consulta falha, a página mostra o valor de referência identificado como tal, ou um traço; nunca um número inventado.
@@ -28,7 +28,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `tema.js` | `Tema` | Tema claro (padrão) ou escuro, lembrado entre as páginas. Carrega no `<head>`, antes do CSS, para não piscar. |
 | `base.css` | — | Paleta da marca nos dois temas (tokens `--ink`, `--line`, `--red`…), barra de navegação e regras globais. |
 | `componentes.css` | — | Etapas, painéis, campos, indicadores, gráfico e avisos das páginas da Consultoria. |
-| `formato.js` | `Formato` | Moeda, porcentagem, prazos e máscara de valores no padrão brasileiro. |
+| `formato.js` | `Formato` | Moeda, porcentagem, prazos e máscara de valores no padrão brasileiro. Valor que não é número aparece como "—", nunca como zero; `primeiroInvalido` procura NaN num resultado antes de mostrá-lo. |
 | `grafico.js` | `Grafico` | Gráfico de linhas em canvas com tooltip, nas cores do tema. |
 | `bcb.js` | `BCB` | Consultas ao Banco Central (Meta Selic, IPCA 12 meses, Focus, PTAX), com validação. |
 | `ajuda.js` + `ajuda.css` | `Ajuda` | Botão "?", balão, dica no topo das etapas e guia "Como usar". |
