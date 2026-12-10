@@ -389,3 +389,65 @@ test('Valorização durante a espera: à vista comprando no mês 10 paga o bem 1
   const a = E.analisar(caso({ valorizacaoAnual: 0.04 })).cenarios.avista;
   perto(a.custos.valorizacao, 700000 * (Math.pow(1.04, a.mesCompra / 12) - 1), 1e-6);
 });
+
+/* ---------- parcelas por safra (semestral e anual) ----------
+   Conferência à parte (conta escrita à mão, sem o motor): R$ 300 mil a 12% a.a., 3 parcelas anuais.
+   SAC: 100 mil de amortização + juros de 12% sobre o saldo → 136.000, 124.000, 112.000.
+   Price: R$ 300 mil × 0,12 ÷ (1 − 1,12^−3) = 124.904,69 por ano. */
+const safra = over => caso({ valorBem: 300000, financiamento: Object.assign({ valorFinanciado: 300000, cetAnual: 0.12, prazoMeses: 36,
+  sistema: 'SAC', periodicidade: 12 }, over || {}), consorcio: { ativo: false } });
+const parcelas = c => c.serie.filter(s => s.parcela > 0).map(s => ({ mes: s.mes, v: s.parcela }));
+
+test('Safra anual SAC: 3 parcelas nos meses 12, 24 e 36 = 136 mil, 124 mil e 112 mil', () => {
+  const f = E.analisar(safra()).cenarios.financiamento;
+  const p = parcelas(f);
+  assert.deepEqual(p.map(x => x.mes), [12, 24, 36]);
+  [136000, 124000, 112000].forEach((v, k) => perto(p[k].v, v, 1e-6, 'parcela ' + (k + 1)));
+  assert.equal(f.nParcelas, 3); assert.equal(f.fimContrato, 36);
+  perto(f.custoEfetivoAnual, 0.12, 1e-6, 'custo efetivo = taxa contratada');
+});
+
+test('Safra anual Price: parcela constante de R$ 124.904,69', () => {
+  const p = parcelas(E.analisar(safra({ sistema: 'PRICE' })).cenarios.financiamento);
+  assert.equal(p.length, 3);
+  p.forEach(x => perto(x.v, 300000 * 0.12 / (1 - Math.pow(1.12, -3)), 1e-6));
+});
+
+test('Safra com carência de 18 meses: juros de 18 meses na 1ª parcela, depois anual', () => {
+  const p = parcelas(E.analisar(safra({ carenciaMeses: 18 })).cenarios.financiamento);
+  assert.deepEqual(p.map(x => x.mes), [18, 30, 42]);
+  perto(p[0].v, 100000 + 300000 * (Math.pow(1.12, 1.5) - 1), 1e-6);
+  perto(p[1].v, 100000 + 200000 * 0.12, 1e-6);
+});
+
+test('Safra semestral: 6 parcelas a cada 6 meses, juros do semestre = 1,12^0,5 − 1', () => {
+  const f = E.analisar(safra({ periodicidade: 6 })).cenarios.financiamento;
+  const p = parcelas(f);
+  assert.deepEqual(p.map(x => x.mes), [6, 12, 18, 24, 30, 36]);
+  perto(p[0].v, 50000 + 300000 * (Math.sqrt(1.12) - 1), 1e-6);
+  perto(f.custoEfetivoAnual, 0.12, 1e-6);
+});
+
+test('Safra: saldo devedor acumula os juros entre as parcelas e a renda do ano é comparada com a parcela anual', () => {
+  const f = E.analisar(safra()).cenarios.financiamento;
+  perto(f.serie[6].saldoDevedor, 300000 * Math.sqrt(1.12), 1e-6, 'saldo no mês 6');
+  perto(f.serie[12].saldoDevedor, 200000, 1e-6, 'saldo logo após a 1ª parcela');
+  // cada parcela anual é comparada com a renda juntada nos 12 meses anteriores (não com a renda de um mês só)
+  const soma = (a, b) => f.serie.slice(a, b + 1).reduce((x, s) => x + Math.max(0, s.renda), 0);
+  const esperado = [[1, 12, 136000], [13, 24, 124000], [25, 36, 112000]].reduce((x, [a, b, v]) => x + Math.min(soma(a, b), v), 0);
+  perto(f.periodo.rendaUsada, esperado, 1e-6);
+  assert.ok(f.periodo.rendaUsada > 12 * Math.min(...f.serie.slice(1, 13).map(s => s.renda)) - 1, 'usa a renda do ano inteiro');
+});
+
+test('Safra: validação (só no modo CET, periodicidade 1, 6 ou 12, carência de 1 a 36 meses)', () => {
+  const erros = over => E.validar(safra(over));
+  assert.ok(erros({ periodicidade: 3 }).some(x => /periodicidade/.test(x)));
+  assert.ok(erros({ carenciaMeses: 40 }).some(x => /1ª parcela/.test(x)));
+  assert.ok(erros({ modo: 'proposta', jurosNominalAnual: 0.1, trMensal: 0, dfiMensal: 0, tacMensal: 0, despesasIniciais: 0 }).some(x => /só no modo/.test(x)));
+  assert.deepEqual(erros(), []);
+});
+
+test('Periodicidade mensal explícita não muda nada no caso do cooperado', () => {
+  const a = E.analisar(caso()).cenarios.financiamento, b = E.analisar(caso({ financiamento: { periodicidade: 1 } })).cenarios.financiamento;
+  perto(b.horizonte.patrimonio, a.horizonte.patrimonio, 1e-9);
+});

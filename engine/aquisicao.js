@@ -114,6 +114,15 @@
       } else if (!(pos(f.cetAnual) && f.cetAnual >= 0)) erros.push('Financiamento: CET inválido.');
       if (f.mesInicio !== undefined && !(pos(f.mesInicio) && f.mesInicio >= 0)) erros.push('Financiamento: a data da contratação não pode ser no passado.');
       if (!(pos(f.prazoMeses) && f.prazoMeses >= 1 && f.prazoMeses <= MAX_MESES)) erros.push('Financiamento: prazo inválido.');
+      const per = f.periodicidade || 1;
+      if (![1, 6, 12].includes(per)) erros.push('Financiamento: periodicidade das parcelas deve ser mensal, semestral ou anual.');
+      else if (per > 1) {
+        if (f.modo === 'proposta') erros.push('Financiamento: parcelas por safra só no modo "Só o CET" (a proposta do crédito imobiliário é mensal).');
+        const car = f.carenciaMeses === undefined ? per : f.carenciaMeses;
+        if (!(pos(car) && car >= 1 && car <= 36)) erros.push('Financiamento: a 1ª parcela deve vencer entre 1 e 36 meses depois da contratação.');
+        else if (pos(f.prazoMeses) && car + per * (Math.round(f.prazoMeses / per) - 1) > MAX_MESES) erros.push('Financiamento: prazo com carência passa de 50 anos.');
+        if (pos(f.prazoMeses) && Math.round(f.prazoMeses / per) < 1) erros.push('Financiamento: o prazo precisa caber ao menos uma parcela ' + (per === 12 ? 'anual' : 'semestral') + '.');
+      }
     }
     const c = e.consorcio;
     if (c && c.ativo) {
@@ -236,10 +245,18 @@
     let somaParcelas = 0, rendaUsada = 0, retirado = 0, mesesCobertos = 0, mesesComParcela = 0;
     // Conta todas as parcelas até o horizonte (no consórcio, também as pagas antes da contemplação).
     // Parcela paga no início do mês (consórcio) é comparada com a renda daquele mês, que entra no fim dele.
+    // Parcela por safra (semestral ou anual): comparada com a renda juntada desde a parcela anterior (ou a compra).
+    const porSafra = base.periodicidade > 1;
+    let inicioJanela = base.mesCompra === null ? 0 : base.mesCompra;
     serie.forEach(s => {
       if (s.mes > H || !(s.parcela > 0)) return;
       const ref = base.pagamentoAntecipado ? serie[s.mes + 1] : s;
-      const r = Math.max(0, ref ? ref.renda : 0);
+      let r = Math.max(0, ref ? ref.renda : 0);
+      if (porSafra) {
+        r = 0;
+        for (let k = inicioJanela + 1; k <= s.mes; k++) r += Math.max(0, serie[k].renda);
+        inicioJanela = s.mes;
+      }
       somaParcelas += s.parcela; rendaUsada += Math.min(r, s.parcela);
       retirado += Math.max(0, s.parcela - r);
       mesesComParcela++; if (r >= s.parcela - 1e-6) mesesCobertos++;
@@ -271,7 +288,7 @@
       mesCapitalMinimo: capMin ? capMin.mes : null,
       mesEsgota: esgota ? esgota.mes : null,
       mesAbaixoReserva: furaReserva ? furaReserva.mes : null,
-      cobertura: base.parcelaInicial > 0 ? base.rendaInicial / base.parcelaInicial : null,
+      cobertura: base.parcelaInicial > 0 ? (base.rendaAtePrimeiraParcela !== undefined ? base.rendaAtePrimeiraParcela : base.rendaInicial) / base.parcelaInicial : null,
       horizonte: { mes: H, patrimonio: h.patrimonio, patrimonioReal: h.patrimonioReal, capital: h.capital, saldoDevedor: h.saldoDevedor },
       serie
     });
@@ -290,8 +307,13 @@
    *  - 'cet': só o CET informado como taxa de juros, sem TR, seguros ou tarifas à parte.
    * A contratação acontece no mês f.mesInicio (0 = hoje); até lá o capital rende.
    * A 1ª parcela vence um mês depois da contratação.
+   * Parcelas por safra (só no modo 'cet'): periodicidade 6 (semestral) ou 12 (anual); n = prazo ÷ periodicidade
+   *   parcelas; a 1ª vence `carenciaMeses` depois da contratação (padrão = a periodicidade) e as demais a cada
+   *   periodicidade. Entre uma parcela e outra os juros se acumulam no saldo (mês a mês, pela taxa mensal
+   *   equivalente ao CET); na parcela, juros = saldo × ((1 + i)^meses desde a anterior − 1), SAC = saldo ÷
+   *   parcelas restantes e Price = parcela pela taxa do período. Com periodicidade 1 é o caso mensal.
    * Campos de f: ativo, modo ('proposta' | 'cet'), valorFinanciado, prazoMeses,
-   *   sistema ('SAC' | 'PRICE'), mesInicio, cetAnual;
+   *   sistema ('SAC' | 'PRICE'), mesInicio, cetAnual, periodicidade, carenciaMeses;
    *   no modo proposta: jurosNominalAnual, trMensal, tabelaMIP [{idadeAte, taxa}],
    *   idadeMesesHoje, dfiMensal, tacMensal, despesasIniciais.
    */
@@ -304,8 +326,11 @@
     const proposta = f.modo === 'proposta';
     const i = proposta ? f.jurosNominalAnual / 12 : taxaMensal(f.cetAnual);
     const tr = proposta ? (f.trMensal || 0) : 0;
-    const n = Math.round(f.prazoMeses);
+    const per = proposta ? 1 : (f.periodicidade || 1);
+    const car = per === 1 ? 1 : Math.round(f.carenciaMeses === undefined ? per : f.carenciaMeses);
+    const n = Math.max(1, Math.round(f.prazoMeses / per));
     const D = Math.max(0, Math.round(f.mesInicio || 0));
+    const vence = t => t - D >= car && (t - D - car) % per === 0;   // mês t tem parcela?
     const tac = proposta ? (f.tacMensal || 0) : 0;
     const dfi = proposta ? (f.dfiMensal || 0) : 0;
     const despesas = proposta ? (f.despesasIniciais || 0) : 0;
@@ -313,7 +338,7 @@
     const idade0 = proposta && f.idadeMesesHoje >= 0 ? f.idadeMesesHoje : null;
 
     const conta = novaConta(ctx);
-    let saldo = 0, temBem = false, p = 0;
+    let saldo = 0, temBem = false, p = 0, ultimoPag = D;
     let rendaMes = 0, entrada = 0, valorImovel = 0;
     const info = { mesCompra: null, desembolsoCompra: 0, capitalAposCompra: null, rendaInicial: 0, parcelaInicial: 0 };
     const fluxos = [];
@@ -326,15 +351,18 @@
         conta.depositar(ctx.aporteMensal);
         if (!temBem) conta.pagarAluguel(ctx.custoEsperaMensal);
       }
-      if (t > D && p < n && saldo > 1e-9) {
+      if (t > D && p < n && saldo > 1e-9 && vence(t)) {
         p += 1;
         // no modo proposta, cada componente é arredondado a centavos, como no contrato
         const cent = v => proposta ? Math.round(v * 100) / 100 : v;
         const cm = cent(saldo * tr);
         const corr = saldo + cm;
-        const j = cent(corr * i);
+        const gap = t - ultimoPag;                                  // meses desde a contratação ou a parcela anterior
+        const j = cent(gap === 1 ? corr * i : corr * (Math.pow(1 + i, gap) - 1));
+        const iPer = per === 1 ? i : Math.pow(1 + i, per) - 1;      // taxa do período entre parcelas
         const rest = n - p + 1;
-        let amort = cent(f.sistema === 'PRICE' ? pmt(corr, i, rest) - j : corr / rest);
+        ultimoPag = t;
+        let amort = cent(f.sistema === 'PRICE' ? pmt(corr, iPer, rest) - j : corr / rest);
         if (p === n || amort > corr) amort = corr;
         const mip = idade0 === null ? 0 : cent(corr * faixaMIP(tabMIP, Math.floor((idade0 + t) / 12)));
         const dfiV = cent(valorImovel * dfi * Math.pow(1 + tr, p - 1));
@@ -360,8 +388,12 @@
         info.desembolsoCompra = Math.max(0, entrada) + despesas;
         info.capitalAposCompra = conta.liquido();
         info.rendaInicial = conta.rendaPrevista(t + 1);
+        // parcela por safra: a renda que o capital junta até a 1ª parcela (estimada pela renda do 1º mês)
+        if (per > 1) info.rendaAtePrimeiraParcela = info.rendaInicial * car;
       }
-      serie.push(novoRegistro(ctx, t, conta, saldo, temBem, { renda: t >= 1 ? rendaMes : 0, parcela: pago, detalhe: det }));
+      // saldo devedor do mês com os juros já acumulados desde a última parcela (parcelas por safra)
+      const saldoMes = per > 1 && saldo > 0 && t > ultimoPag ? saldo * Math.pow(1 + i, t - ultimoPag) : saldo;
+      serie.push(novoRegistro(ctx, t, conta, saldoMes, temBem, { renda: t >= 1 ? rendaMes : 0, parcela: pago, detalhe: det }));
     }
     for (let t = 0; t < fluxos.length; t++) if (fluxos[t] === undefined) fluxos[t] = 0;
     const ti = fluxos.length > 1 ? tir(fluxos) : null;
@@ -377,7 +409,8 @@
       juros, seguros, tarifas, correcao, despesas,
       creditoUtil: f.valorFinanciado,
       custoEfetivoAnual: ti === null ? null : taxaAnualDeMensal(ti),
-      fimContrato: D + n
+      periodicidade: per, nParcelas: n, carenciaMeses: car,
+      fimContrato: D + car + per * (n - 1)
     }));
   }
 
