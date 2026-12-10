@@ -30,7 +30,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `componentes.css` | — | Etapas, painéis, campos, indicadores, gráfico e avisos das páginas da Consultoria. |
 | `formato.js` | `Formato` | Moeda, porcentagem, prazos e máscara de valores no padrão brasileiro. Valor que não é número aparece como "—", nunca como zero; `primeiroInvalido` procura NaN num resultado antes de mostrá-lo. |
 | `grafico.js` | `Grafico` | Gráfico de linhas em canvas com tooltip, nas cores do tema. |
-| `bcb.js` | `BCB` | Consultas ao Banco Central (Meta Selic, IPCA 12 meses, Focus, PTAX), com validação. |
+| `bcb.js` | `BCB` | Consultas ao Banco Central (Meta Selic, IPCA 12 meses, Focus, PTAX, TR), com prazo de 8 s (`fetchComPrazo`) e faixa de plausibilidade. |
 | `ajuda.js` + `ajuda.css` | `Ajuda` | Botão "?", balão, dica no topo das etapas e guia "Como usar". |
 
 ## Motores e dados
