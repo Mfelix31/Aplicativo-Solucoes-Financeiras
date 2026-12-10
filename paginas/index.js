@@ -50,9 +50,10 @@
     return true;
   }
 
-  /* Ibovespa: arquivo gravado todo dia útil pela rotina da B3 (scripts/atualizar-ibovespa.js).
-     Lê primeiro do repositório (atualiza na hora em que a rotina grava) e, se falhar, a cópia publicada no site. */
-  const IBOV_REPO = 'https://raw.githubusercontent.com/Mfelix31/Aplicativo-Solucoes-Financeiras/main/dados/ibovespa.json';
+  /* Ibovespa: arquivo gravado todo dia útil pela rotina da B3 (scripts/atualizar-ibovespa.js) no ramo `dados`
+     do repositório, fora do histórico do site. Lê primeiro de lá e, se falhar, a cópia publicada com o site
+     (parada na data da última publicação; depois de 7 dias aparece como "sem atualização desde …"). */
+  const IBOV_REPO = 'https://raw.githubusercontent.com/Mfelix31/Aplicativo-Solucoes-Financeiras/dados/ibovespa.json';
   async function lerIbov(url) {
     const resp = await BCB.fetchComPrazo(url, { cache: 'no-cache' });
     if (!resp.ok) throw new Error('sem arquivo');

@@ -17,7 +17,7 @@ O `main` é o site no ar: tudo que entra nele é publicado pelo GitHub Pages.
 4. **Leve ao `main` só depois da aprovação do responsável pelo projeto**, por pull request ou merge direto, com o `main` atualizado e os testes passando.
 5. **Apague a branch depois do merge** (no GitHub: **Branches** → ícone de lixeira). Branches antigas abertas confundem e acumulam versões diferentes do mesmo código. Para pull requests, a opção *Settings → General → Automatically delete head branches* apaga a branch sozinha depois do merge.
 
-Os commits "Ibovespa: fechamento de AAAA-MM-DD" são feitos pela automação diária e vão direto ao `main`.
+O fechamento diário do Ibovespa é gravado pela automação no ramo `dados`, separado do `main`: não aparece no histórico do site e não precisa de revisão.
 
 ## Padrão de código
 
