@@ -28,7 +28,7 @@ Motor: `engine/investimentos.js` · testes: `tests/investimentos.test.js`.
 - **Prazos** em meses e anos são convertidos pelas datas do calendário (12 meses = 365 dias, portanto IR de 17,5%).
 - **Garantia:** LCA e RDC com FGCoop até R$ 250 mil por CPF.
 - **CDI:** constante durante o prazo por padrão; opcionalmente projetado por ano pelo Boletim Focus (mediana da Selic de fim de ano − 0,10 p.p.), editável e rotulado como expectativa de mercado.
-- **Comparação RDC × Poupança:** a poupança é isenta de IR e IOF e rende só a cada mês completo (aniversário) à taxa (1 + 0,5%) × (1 + TR) − 1 ao mês enquanto a Meta Selic (CDI + 0,10 p.p.) for maior que 8,5% a.a.; senão, 70% da Selic mensalizada, também composta com a TR. A rentabilidade bruta anual mostrada é a taxa mensal capitalizada em 12 meses; a líquida anual usa a base 252 como os demais produtos.
+- **Comparação RDC × Poupança:** a poupança é isenta de IR e IOF e rende só a cada mês completo (aniversário; depósitos nos dias 29, 30 e 31 fazem aniversário no dia 1º do mês seguinte, decisão de 10/12/2026) à taxa (1 + 0,5%) × (1 + TR) − 1 ao mês enquanto a Meta Selic (CDI + 0,10 p.p.) for maior que 8,5% a.a.; senão, 70% da Selic mensalizada, também composta com a TR. A rentabilidade bruta anual mostrada é a taxa mensal capitalizada em 12 meses; a líquida anual usa a base 252 como os demais produtos.
 - **Comparativo de mercado:** poupança (0,5% a.m. + TR enquanto a Selic passa de 8,5% a.a.; senão 70% da Selic + TR; só meses completos; isenta), CDB (% do CDI editável; IR, IOF; FGC até R$ 250 mil) e Tesouro Selic (Selic = CDI + 0,10 p.p.; IR, IOF e custódia B3 de 0,20% a.a. sobre o que passar de R$ 10 mil). A rentabilidade anual da tabela é a taxa interna de retorno, que considera o tempo de cada aporte.
 - **Aporte mensal:** cada aporte paga IR e IOF pelo próprio prazo até o resgate. Com aportes, a rentabilidade anual e mensal mostrada é a **taxa interna de retorno** (base 252), que considera quanto tempo cada aporte ficou aplicado; sem aportes, é a rentabilidade do próprio valor no prazo.
 - **Campos obrigatórios:** CDI, % do CDI, taxa prefixada e TR vazios ou negativos não viram 0%: o campo fica marcado e o cálculo não roda.
@@ -85,15 +85,16 @@ Motor: `engine/sucessao.js` · testes: `tests/sucessao.test.js`.
 
 | Dado | Fonte | Série ou documento | Atualização |
 |---|---|---|---|
-| Meta Selic | Banco Central (Copom) | SGS 432 | Ao vivo, a cada decisão do Copom |
+| Meta Selic | Banco Central (Copom) | SGS 432; "vigente desde" = primeiro dia da taxa atual (a série vem preenchida até a próxima reunião, por isso a consulta vai só até hoje) | Ao vivo, a cada decisão do Copom |
 | CDI estimado | Calculado | Meta Selic − 0,10 p.p. | Junto com a Selic |
 | IPCA 12 meses | IBGE via Banco Central | SGS 13522 | Mensal |
 | Expectativa da Selic | Banco Central | Boletim Focus (API Olinda) | Semanal; é expectativa de mercado, não previsão oficial |
 | Dólar | Banco Central | PTAX de venda, SGS 1 | Diária |
+| TR (poupança) | Banco Central | SGS 226: mediana dos últimos 20 períodos mensais (a TR dos períodos que começam em fim de semana é menor) | Ao vivo no Simulador; referência guardada em `dados/referencias-mercado.js` |
 | Ibovespa | B3 | Estatísticas históricas do índice | Diária, pela automação `ibovespa.yml` |
 | Valores de referência | `dados/referencias-mercado.js` | Selic, CDI e IPCA com data | Manual, quando o simulador muda os padrões |
 | ITCMD | Leis estaduais (MT, MS, RO, PA) e itcmd.com.br (demais) | `dados/itcmd-uf.js`, com `revisadoEm` por estado | Revisão trimestral (issue automática) |
 | Tábuas de mortalidade | SUSEP | BR-EMSmt v.2021 e v.2026 | Quando a SUSEP publicar nova versão |
 | Expectativa de vida | IBGE | Tábua Completa de Mortalidade 2024 | Anual |
 
-Se uma consulta falha, a página mostra o valor de referência identificado com a data, ou um traço, e avisa. Nunca inventa um valor substituto.
+Se uma consulta falha, a página mostra o valor de referência identificado com a data, ou um traço, e avisa com a causa (rede, sem resposta a tempo ou resposta inesperada). Nunca inventa um valor substituto. Toda consulta tem prazo de 8 segundos, e Meta Selic (0,5% a 50%), IPCA (−10% a 50%) e TR (0% a 2% a.m.) passam por uma faixa de plausibilidade.
