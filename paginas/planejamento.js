@@ -332,8 +332,13 @@ function renderEtapa3(){
   $('scenCards').innerHTML = cenarios.map((c, ci)=>{
     const ap = c.aporteNecessario;
     const apTxt = ap === null ? 'inviável' : (ap === 0 ? 'nenhum' : fmtBRL0(ap) + '/mês');
+    const temObj = inp.objetivos.length > 0;
     const apSub = ap === null ? '' : ((ap > inp.aporte ? '+' + fmtBRL0(ap - inp.aporte) + ' sobre o atual' : (ap < inp.aporte ? 'abaixo do atual' : '')) +
-      (inp.reajusteAporte && ap > 0 ? (ap !== inp.aporte ? '; ' : '') + 'no 1º ano, reajustado pela inflação' : ''));
+      (inp.reajusteAporte && ap > 0 ? (ap !== inp.aporte ? '; ' : '') + 'no 1º ano, reajustado pela inflação' : '') +
+      // o aporte do plano completo paga a meta e os objetivos de vida; mostra também quanto seria só a meta
+      (temObj && c.objetivosNoAporte && c.aporteSemObjetivos !== null && c.aporteSemObjetivos < ap - 0.5
+        ? '<br>inclui os objetivos de vida; só a meta: ' + (c.aporteSemObjetivos === 0 ? 'nenhum' : fmtBRL0(c.aporteSemObjetivos) + '/mês') : '') +
+      (temObj && !c.objetivosNoAporte ? '<br>algum objetivo vence antes de dar tempo de juntar o valor: confira os objetivos' : ''));
     return '<div class="ledger" style="--c:var('+c.cor+')">' +
       '<h3>' + c.nome + '</h3>' +
       '<div class="desc">' + fmtPct(c.taxa,2) + ' a.a. nominal · ' + fmtIpca(E.taxaRealDeNominal(c.taxa, inp.inflacao)) + '</div>' +
@@ -341,7 +346,7 @@ function renderEtapa3(){
       '<div class="lrow hl"><span class="k">Patrimônio projetado aos ' + idadeRenda + '</span><span class="v">' + fmtCurto(c.projetadoNominal) + '</span></div>' +
       '<div class="lrow"><span class="k">Patrimônio necessário</span><span class="v">' + fmtCurto(meta) + '</span></div>' +
       '<div class="lrow"><span class="k">' + (c.atinge ? 'Excedente' : 'Lacuna') + '</span><span class="v" style="color:var(' + (c.atinge?'--ok':'--red') + ')">' + fmtCurto(c.atinge ? c.excedente : c.lacuna) + '</span></div>' +
-      '<div class="lrow"><span class="k">Aporte necessário p/ ' + idadeRenda + ' anos</span><span class="v">' + apTxt + (apSub ? '<small>' + apSub + '</small>' : '') + '</span></div>' +
+      '<div class="lrow"><span class="k">Aporte necessário p/ ' + idadeRenda + ' anos' + (temObj ? '<small>meta e objetivos de vida</small>' : '') + '</span><span class="v">' + apTxt + (apSub ? '<small>' + apSub + '</small>' : '') + '</span></div>' +
       '<div class="lrow sep"><span class="k">Renda perpétua com esse patrimônio<small>saca só o ganho real; o patrimônio se mantém</small></span><span class="v">' + fmtBRL0(E.rendaPerpetua(c.projetadoNominal, inp.spread)) + '/mês</span></div>' +
       '<div class="lrow"><span class="k">Renda consumindo até os ' + inp.idadeFim + '<small>saques maiores; o patrimônio zera nessa idade</small></span><span class="v">' + fmtBRL0(E.rendaComConsumo(c.projetadoNominal, inp.spread, (inp.idadeFim - idadeRenda) * 12)) + '/mês</span></div>' +
       '<div class="freedom">' + textoLiberdade(c, inp) + '</div>' +
@@ -561,7 +566,7 @@ function gerarPdf(){
     '<tr><td>Patrimônio projetado aos ' + idadeRenda + '</td>' + col(c => fmtBRL0(c.projetadoNominal)) + '</tr>' +
     '<tr><td>Patrimônio necessário</td>' + col(() => fmtBRL0(meta)) + '</tr>' +
     '<tr><td>Lacuna / excedente</td>' + cenarios.map(c => '<td class="n ' + (c.atinge ? 'ok' : 'no') + '">' + (c.atinge ? '+' + fmtBRL0(c.excedente) : '−' + fmtBRL0(c.lacuna)) + '</td>').join('') + '</tr>' +
-    '<tr><td>Aporte necessário p/ ' + idadeRenda + ' anos</td>' + col(c => c.aporteNecessario === null ? 'inviável' : (c.aporteNecessario === 0 ? 'nenhum' : fmtBRL0(c.aporteNecessario) + '/mês')) + '</tr>' +
+    '<tr><td>Aporte necessário p/ ' + idadeRenda + ' anos' + (inp.objetivos.length ? ' (meta e objetivos de vida)' : '') + '</td>' + col(c => c.aporteNecessario === null ? 'inviável' : (c.aporteNecessario === 0 ? 'nenhum' : fmtBRL0(c.aporteNecessario) + '/mês')) + '</tr>' +
     '<tr><td>Renda perpétua com o patrimônio projetado</td>' + col(c => fmtBRL0(E.rendaPerpetua(c.projetadoNominal, inp.spread)) + '/mês') + '</tr>' +
     '<tr><td>Renda consumindo o patrimônio até os ' + inp.idadeFim + ' anos</td>' + col(c => fmtBRL0(E.rendaComConsumo(c.projetadoNominal, inp.spread, (inp.idadeFim - idadeRenda) * 12)) + '/mês') + '</tr>' +
     objLinhas + '</table>' +
