@@ -13,7 +13,7 @@ O `main` é o site no ar: tudo que entra nele é publicado pelo GitHub Pages.
    - Áreas: `Simulador`, `Planejamento`, `Aquisição`, `Sucessão`, `Início`, `Plataforma` (o que é comum a todas as páginas), `Dados`, `Docs`, `Testes`.
    - Exemplos: `Aquisição: reajuste do consórcio a cada 12 parcelas` · `Plataforma: botão de ajuda em todas as páginas`.
    - Se precisar explicar o porquê, deixe uma linha em branco e escreva no corpo.
-3. **Rode `npm test`** antes de enviar. O GitHub roda de novo a cada envio; um X vermelho no commit significa teste quebrado.
+3. **Rode `npm test`** antes de enviar (e `npm run test:tela` quando mexer em página). O GitHub roda de novo a cada envio; um X vermelho no commit significa teste quebrado.
 4. **Leve ao `main` só depois da aprovação do responsável pelo projeto**, por pull request ou merge direto, com o `main` atualizado e os testes passando.
 5. **Apague a branch depois do merge** (no GitHub: **Branches** → ícone de lixeira). Branches antigas abertas confundem e acumulam versões diferentes do mesmo código. Para pull requests, a opção *Settings → General → Automatically delete head branches* apaga a branch sozinha depois do merge.
 
@@ -23,7 +23,7 @@ Os commits "Ibovespa: fechamento de AAAA-MM-DD" são feitos pela automação di�
 
 ### Geral
 
-- **Sem dependências e sem build.** Não acrescente frameworks, bundlers ou bibliotecas sem uma necessidade concreta, discutida antes.
+- **Sem dependências e sem build no site.** Não acrescente frameworks, bundlers ou bibliotecas sem uma necessidade concreta, discutida antes. A única dependência do projeto é de desenvolvimento: o Playwright, usado só pelos testes de tela (`tests-tela/`); ele não vai para o site.
 - **Português** em nomes de arquivos, funções, variáveis, comentários e textos. Termos técnicos consagrados podem ficar como estão (`id`, `canvas`, `api`).
 - **Cada arquivo começa com um comentário** dizendo o que ele faz e onde é usado.
 - Indentação de **2 espaços**, UTF-8, quebra de linha LF (o `.editorconfig` cuida disso nos editores).
@@ -58,7 +58,7 @@ Os commits "Ibovespa: fechamento de AAAA-MM-DD" são feitos pela automação di�
 ## Checklist para mexer com segurança
 
 - [ ] Branch criada a partir do `main` atualizado.
-- [ ] `npm test` passando antes e depois da mudança.
+- [ ] `npm test` passando antes e depois da mudança; `npm run test:tela` quando a mudança é de página.
 - [ ] Campo novo: `id` no HTML → leitura em `paginas/<página>.js` → validação → motor → teste → texto de ajuda em `paginas/<página>-ajuda.js`.
 - [ ] Regra de cálculo alterada no motor, com teste e com a convenção atualizada em [docs/CALCULOS.md](docs/CALCULOS.md).
 - [ ] Testado nos temas claro e escuro e na largura de celular.
@@ -78,4 +78,5 @@ Os commits "Ibovespa: fechamento de AAAA-MM-DD" são feitos pela automação di�
 | `sucessao.test.js`, `sucessao-robustez.test.js` | Motor do Sucessório (ITCMD por estado, partilha, whole life, recomendação) e casos aleatórios (sem erro, sempre uma solução). |
 | `stress-planejamento.test.js`, `stress-aquisicao.test.js`, `stress-sucessao.test.js` | Stress test de 15 cenários por módulo da Consultoria, cada um conferido com conta independente (fórmula fechada, faixas da lei escritas à mão, taxa interna de retorno própria). Pendências conhecidas ficam marcadas como `todo`: aparecem no relatório sem quebrar a suíte e passam a valer quando forem corrigidas. |
 | `ibovespa.test.js` | Leitura e validação dos dados da B3. |
+| `tests-tela/paginas.spec.js` | **Testes de tela** (Playwright, num Chromium de verdade, sem internet): as 5 páginas abrem sem erro de JavaScript e sem NaN; nenhuma rola para o lado no celular; valores de referência identificados; Selic "vigente desde" certa; campo vazio bloqueia resultado e PDF; parcelas por safra; abrir simulação malformada. |
 | `formato.test.js` | Moeda e porcentagem nunca mostram zero no lugar de um valor inválido; todo percentual do Sucessório é validado antes do motor. |
