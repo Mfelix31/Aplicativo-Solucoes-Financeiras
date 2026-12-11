@@ -584,7 +584,7 @@ function gerarPdf(){
       linha('Renda mensal desejada', fmtBRL(inp.renda)) +
       (inp.outrasRendas > 0 ? linha('Outras rendas mensais', fmtBRL(inp.outrasRendas)) + linha('Renda gerada pela carteira', fmtBRL(inp.rendaCarteira)) : '') +
       linha('Início da renda', 'daqui a ' + fmtAnos(inp.anos) + ' — aos ' + idadeRenda + ' anos, em ' + anoRenda) +
-      linha('Inflação média prevista', fmtPct(inp.inflacao) + ' a.a.') +
+      linha('Inflação média prevista', fmtPct(inp.inflacao) + ' a.a. (premissa de longo prazo; IPCA de 12 meses até out/2026: 4,63%)') +
       linha('Rentabilidade Base Mínima', 'IPCA + ' + fmtPct(inp.spread) + ' a.a.') +
       linha('Renda consumindo o patrimônio até', inp.idadeFim + ' anos') +
       linha('Rentabilidade nominal dos cenários', cenarios.map(c => c.nome + ' ' + fmtPct(c.taxa)).join(' · ')) +

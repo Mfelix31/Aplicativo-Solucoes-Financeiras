@@ -919,6 +919,10 @@ async function importarPdf(id){
       return;
     }
     const {feitos, extra} = esperado === 'financiamento' ? aplicarFinanciamento(r) : aplicarConsorcio(r);
+    if(!feitos.length){
+      statusImport(id, 'O PDF parece uma simulação do Sicoob, mas nenhum campo foi reconhecido (o modelo do relatório pode ter mudado). Preencha os campos à mão.' + (r.avisos.length ? ' ' + esc(r.avisos.join(' ')) : ''), 'err');
+      return;
+    }
     const data = r.dataProposta || r.dataSimulacao;
     statusImport(id, 'Simulação' + (data ? ' de ' + dataBR(data) : '') + ' importada: ' + feitos.join(', ') + '. Confira os campos.' + extra + (r.avisos.length ? ' ' + esc(r.avisos.join(' ')) : ''), 'ok');
     agendar();
@@ -968,8 +972,14 @@ async function buscarCdi(){
     const d = await BCB.metaSelic();
     $('cdi').value = d.cdi.toFixed(2);
     st.textContent = 'CDI estimado pela Meta Selic do Copom (' + fmtPct(d.metaSelic/100) + ', vigente desde ' + d.data + ') − 0,10 p.p. Fonte: BCB, SGS 432.';
-  }catch(e){ st.textContent = 'Não foi possível consultar o Banco Central agora. Use o valor manual.'; }
+  }catch(e){ st.textContent = falhaBCB(e) + 'O CDI do campo não foi alterado (o padrão é a referência: Meta Selic de 16/09/2026 − 0,10 p.p.).'; }
   agendar();
+}
+/** causa real da falha da consulta (sem resposta a tempo, resposta inesperada ou rede) */
+function falhaBCB(e){
+  const motivo = e && e.name === 'AbortError' ? 'sem resposta a tempo'
+    : e && /^(formato|valor|sem dados|fora)/i.test(e.message || '') ? 'resposta inesperada' : 'rede indisponível';
+  return 'Não foi possível consultar o Banco Central agora (' + motivo + '). ';
 }
 async function buscarIpca(){
   const st = $('ipcaStatus'); st.textContent = 'Consultando o Banco Central…';
@@ -978,7 +988,7 @@ async function buscarIpca(){
     $('ipca').value = d.valor.toFixed(2);
     const p = String(d.data).split('/');
     st.textContent = 'IPCA acumulado em 12 meses até ' + (p.length === 3 ? p[1] + '/' + p[2] : d.data) + ': ' + fmtPct(d.valor/100) + ' (BCB, SGS 13522). É inflação passada usada como premissa para o futuro — ajuste se quiser.';
-  }catch(e){ st.textContent = 'Não foi possível consultar o Banco Central agora. Use o valor manual.'; }
+  }catch(e){ st.textContent = falhaBCB(e) + 'A inflação do campo não foi alterada (o padrão é a premissa de 4% a.a. do Planejamento).'; }
   agendar();
 }
 

@@ -160,10 +160,18 @@
       if (unidade === 'meses') return diasAteMesesDepois(Math.round(valor));
       return diasAteMesesDepois(Math.round(valor * 12));
     }
-    /** meses completos (aniversários) dentro do prazo */
+    /**
+     * dias corridos até o k-ésimo aniversário da poupança. Depósito nos dias 29, 30 ou 31 tem a data de
+     * aniversário no dia 1º do mês seguinte (regra do BCB para a poupança); nos demais dias, o mesmo dia do mês.
+     */
+    function diasAteAniversarioPoupanca(k) {
+      if (hoje.getDate() < 29) return diasAteMesesDepois(k);
+      return Math.round((new Date(hoje.getFullYear(), hoje.getMonth() + k + 1, 1) - hoje) / 864e5);
+    }
+    /** meses completos (aniversários da poupança) dentro do prazo */
     function mesesCompletos(dias) {
       let k = 0;
-      while (diasAteMesesDepois(k + 1) <= dias) k++;
+      while (diasAteAniversarioPoupanca(k + 1) <= dias) k++;
       return k;
     }
     /** deslocamentos (dias corridos) dos aportes mensais dentro do prazo */
@@ -374,7 +382,7 @@
 
     return {
       hoje, dataEm, anoDoDia,
-      diasUteisAte, diasUteisEntre, diasAteMesesDepois, prazoEmDias, mesesCompletos, datasAportes,
+      diasUteisAte, diasUteisEntre, diasAteMesesDepois, diasAteAniversarioPoupanca, prazoEmDias, mesesCompletos, datasAportes,
       fatorRend, taxaEquivalente, simular, simularComAportes, evolucao, simularPoupanca, evolucaoPoupanca,
       lotesAplicacao, liquidoLotes, tirAnual, referencias
     };

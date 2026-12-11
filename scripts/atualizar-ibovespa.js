@@ -69,7 +69,8 @@ function montar(pontos, agoraISO) {
 }
 
 async function baixar(ano) {
-  const resp = await fetch(urlDoAno(ano), { headers: { Accept: 'application/json' } });
+  // prazo de 30 s: se a B3 não responder, a rotina falha logo em vez de ficar presa até o limite do GitHub
+  const resp = await fetch(urlDoAno(ano), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
   if (!resp.ok) throw new Error('B3 respondeu ' + resp.status + ' para ' + ano);
   return lerAno(await resp.json(), ano);
 }
@@ -82,7 +83,10 @@ async function main() {
   const novo = montar(pontos, agora.toISOString());
 
   let atual = null;
-  try { atual = JSON.parse(fs.readFileSync(ARQUIVO, 'utf8')); } catch (e) { /* primeiro uso */ }
+  // Só a ausência do arquivo é "primeiro uso". Arquivo corrompido para a rotina: sobrescrevê-lo desligaria
+  // a proteção contra gravar um fechamento mais antigo que o já publicado.
+  try { atual = JSON.parse(fs.readFileSync(ARQUIVO, 'utf8')); }
+  catch (e) { if (e.code !== 'ENOENT') throw new Error('dados/ibovespa.json ilegível (' + e.message + '); conserte o arquivo antes de rodar de novo'); }
   if (atual && atual.fechamento && atual.fechamento.data === novo.fechamento.data && atual.fechamento.valor === novo.fechamento.valor) {
     console.log('Sem fechamento novo (' + novo.fechamento.data + ').');
     return;

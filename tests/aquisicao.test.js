@@ -149,6 +149,11 @@ test('Taxa de equilíbrio financiamento × capital próprio em 10 anos ≈ 11,13
   perto(E.patrimonioComTaxa(caso(), t, 'financiamento', 120), E.patrimonioComTaxa(caso(), t, 'avista', 120), 1);
 });
 
+test('Taxa de equilíbrio com um caminho que não existe no caso: null (não 0% a.a.)', () => {
+  assert.equal(E.taxaEquilibrio(caso(), 'financiamento', 'caminho-inexistente', 120), null);
+  assert.equal(E.taxaEquilibrio(caso(), 'caminho-inexistente', 'avista', 120), null);
+});
+
 test('Sensibilidade: com rendimento menor o financiamento perde a vantagem', () => {
   const [baixa, alta] = E.sensibilidade(caso(), [0.09, 0.14], 120);
   assert.ok(baixa.financiamento.patrimonio < baixa.avista.patrimonio);

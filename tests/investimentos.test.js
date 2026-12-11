@@ -40,8 +40,9 @@ test('prazos em meses e anos seguem o calendário', () => {
   assert.equal(E.calculadora(new Date(2027, 9, 30)).prazoEmDias(1, 'anos'), 366, 'atravessa 29/02/2028');
   assert.equal(E.calculadora(new Date(2026, 0, 31)).diasAteMesesDepois(1), 28, '31/01 + 1 mês = 28/02');
   assert.deepEqual(C.datasAportes(92), [31, 61, 92]);
-  assert.equal(C.mesesCompletos(91), 2);
-  assert.equal(C.mesesCompletos(92), 3);
+  // HOJE é dia 30: os aniversários da poupança caem no dia 1º (01/12, 01/01, 01/02 = 32, 63 e 94 dias)
+  assert.equal(C.mesesCompletos(93), 2);
+  assert.equal(C.mesesCompletos(94), 3);
 });
 
 /* ---------- tributação ---------- */
@@ -146,8 +147,9 @@ test('taxa equivalente entre LCA e RDC pelo IR do prazo', () => {
 
 /* ---------- referências de mercado ---------- */
 test('poupança: 0,5% a.m. + TR com Selic acima de 8,5%; só meses completos', () => {
+  // aplicação em 30/10/2026: aniversários no dia 1º; até 30/10/2027 são 11 créditos (01/12/2026 a 01/10/2027)
   const ref = C.referencias({ pv: 10000, aporte: 0, dias: 365, cdi: CDI, trMensal: 0.1690, percCdb: 100 });
-  perto(ref.poupanca.vf, 10834.098986090601, 1e-6);
+  perto(ref.poupanca.vf, 10000 * Math.pow(1.005 * 1.00169, 11), 1e-6);
   const curto = C.referencias({ pv: 10000, aporte: 0, dias: 20, cdi: CDI, trMensal: 0.1690, percCdb: 100 });
   assert.equal(curto.poupanca.vf, 10000, 'menos de 1 mês: não rende');
   const selicBaixa = C.referencias({ pv: 10000, aporte: 0, dias: 365, cdi: 6, trMensal: 0, percCdb: 100 });
@@ -168,8 +170,10 @@ test('rendimentoPoupanca: 0,5% a.m. + TR (composta) com Selic acima de 8,5%; 70%
   assert.equal(E.rendimentoPoupanca(8.4, 0).regra, 'selic', 'Selic exatamente 8,5% já cai na regra de 70%');
 });
 
-test('simularPoupanca: 12 meses completos, isenta de IR e IOF; abaixo de 1 mês não rende; TR zero', () => {
-  const r = C.simularPoupanca(10000, CDI, 0.1690, 365);
+test('simularPoupanca: meses completos, isenta de IR e IOF; abaixo de 1 mês não rende; TR zero', () => {
+  // aplicação no dia 15 (aniversário no mesmo dia): 12 créditos em 365 dias; (1,005 × 1,00169)^12 × 10.000 = 10.834,0989...
+  const c15 = E.calculadora(new Date(2026, 9, 15));
+  const r = c15.simularPoupanca(10000, CDI, 0.1690, 365);
   assert.equal(r.meses, 12);
   perto(r.valorFinal, 10834.098986090601, 1e-6);
   perto(r.bruto, 834.098986090601, 1e-6);
@@ -178,12 +182,14 @@ test('simularPoupanca: 12 meses completos, isenta de IR e IOF; abaixo de 1 mês 
   perto(r.pBrutoAnual, 8.340989860906, 1e-9);
   perto(r.pPeriodo, 8.340989860906, 1e-9);
   perto(r.panual, (Math.pow(r.valorFinal / 10000, 252 / r.du) - 1) * 100, 1e-9);
-  const curto = C.simularPoupanca(10000, CDI, 0.1690, 29);
+  const curto = c15.simularPoupanca(10000, CDI, 0.1690, 29);
   assert.equal(curto.valorFinal, 10000, 'antes do primeiro aniversário não rende');
-  const semTr = C.simularPoupanca(10000, CDI, 0, 365);
+  const semTr = c15.simularPoupanca(10000, CDI, 0, 365);
   perto(semTr.valorFinal, 10000 * Math.pow(1.005, 12), 1e-9);
   // bate com a linha de Poupança do comparativo de mercado (mesma regra)
-  perto(r.valorFinal, C.referencias({ pv: 10000, aporte: 0, dias: 365, cdi: CDI, trMensal: 0.1690, percCdb: 100 }).poupanca.vf, 1e-9);
+  perto(r.valorFinal, c15.referencias({ pv: 10000, aporte: 0, dias: 365, cdi: CDI, trMensal: 0.1690, percCdb: 100 }).poupanca.vf, 1e-9);
+  // aplicação no dia 30 (HOJE): 11 créditos no mesmo prazo
+  assert.equal(C.simularPoupanca(10000, CDI, 0.1690, 365).meses, 11);
 });
 
 test('evolucaoPoupanca: degraus a cada aniversário, começa e termina no valor da simulação', () => {
@@ -225,4 +231,20 @@ test('rentabilidade anual com aportes = taxa interna de retorno (cada aporte ren
   // tributado: com aportes a taxa líquida fica abaixo da bruta e acima de ~ bruta × (1 − 22,5%)
   const t = C.simularComAportes(1000, 1000, 12, 365, false, false);
   assert.ok(t.panual < 12 && t.panual > 12 * 0.775 - 0.5, 'RDC com aportes: ' + t.panual);
+});
+
+test('poupança: depósito nos dias 29, 30 e 31 faz aniversário no dia 1º do mês seguinte', () => {
+  // 31/01/2026 → 1º aniversário em 01/03/2026 (29 dias depois); antes disso não rende
+  const c31 = E.calculadora(new Date(2026, 0, 31));
+  assert.equal(c31.diasAteAniversarioPoupanca(1), 29, '31/01 → 01/03');
+  assert.equal(c31.mesesCompletos(28), 0, 'resgate em 28/02: sem crédito');
+  assert.equal(c31.mesesCompletos(29), 1, 'resgate em 01/03: 1 crédito');
+  // 29/01 e 30/01 também vão para 01/03; 28/01 continua no dia 28
+  assert.equal(E.calculadora(new Date(2026, 0, 29)).diasAteAniversarioPoupanca(1), 31);
+  assert.equal(E.calculadora(new Date(2026, 0, 30)).diasAteAniversarioPoupanca(1), 30);
+  assert.equal(E.calculadora(new Date(2026, 0, 28)).diasAteAniversarioPoupanca(1), 31, '28/01 → 28/02');
+  // 12 meses a partir de 30/04/2026: aniversários em 01/06/2026 ... 01/05/2027 (12º em 01/05/2027 = 366 dias)
+  const c30 = E.calculadora(new Date(2026, 3, 30));
+  assert.equal(c30.mesesCompletos(365), 11);
+  assert.equal(c30.mesesCompletos(366), 12);
 });
