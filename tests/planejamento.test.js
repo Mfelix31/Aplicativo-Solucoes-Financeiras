@@ -313,3 +313,20 @@ test('comparar aportes: aporte zero no plano menor não tem taxa de empate', () 
     { meses: 120, inflacaoAnual: 0.04 });
   assert.equal(c.maior, 'b'); assert.equal(c.taxaEmpate, null); assert.equal(c.vezes, null);
 });
+
+test('aporte necessário com objetivo de vida = menor aporte que bate a meta E paga o objetivo (decisão de 11/12/2026)', () => {
+  // conta à mão, sem juros e sem inflação: R$ 700 no mês 12 e meta de R$ 1.200 no mês 24
+  // → 24 aportes precisam cobrir 1.900 → R$ 79,1667/mês. Antes a busca podia parar num valor maior
+  // ou num aporte pequeno que "batia" a meta só por não pagar o objetivo.
+  const p = { patrimonioInicial: 0, rentabNominalAnual: 0, inflacaoAnual: 0, meses: 24,
+    objetivos: [{ id: 'o1', nome: 'Viagem', tipo: 'viagem', valorHoje: 700, mes: 12, recorrenciaAnos: 0 }] };
+  const a = E.aporteNecessario(p, 1200, 'nominal');
+  assert.ok(Math.abs(a - 1900 / 24) < 1e-6, 'aporte ' + a);
+  assert.ok(E.objetivosPagos(p, a), 'o objetivo é pago com esse aporte');
+  // sem o objetivo, R$ 50/mês bastam (1.200 ÷ 24)
+  assert.ok(Math.abs(E.aporteNecessario(Object.assign({}, p, { objetivos: [] }), 1200, 'nominal') - 50) < 1e-6);
+  // objetivo que nenhum aporte paga (vence no mês 1, antes de juntar o valor): exige só a meta
+  const imp = Object.assign({}, p, { objetivos: [{ id: 'o2', nome: 'Carro', tipo: 'carro', valorHoje: 1e9, mes: 1, recorrenciaAnos: 0 }] });
+  assert.ok(Math.abs(E.aporteNecessario(imp, 1200, 'nominal') - 50) < 1e-6);
+  assert.equal(E.objetivosPagos(imp, 50), false);
+});

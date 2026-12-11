@@ -180,6 +180,8 @@
     }
     const valorComparado = naData[base];
     const atinge = isFinite(p.metaHoje) && valorComparado >= p.metaHoje;
+    const pN = Object.assign({}, params, { meses: N });
+    const apNec = aporteNecessario(pN, p.metaHoje, base);
     return {
       mesesAteRenda: N,
       projetadoNominal: naData.nominal,
@@ -191,7 +193,11 @@
       excedente: Math.max(0, valorComparado - p.metaHoje),
       atinge: atinge,
       mesLiberdade: mesLiberdade,
-      aporteNecessario: aporteNecessario(Object.assign({}, params, { meses: N }), p.metaHoje, base),
+      aporteNecessario: apNec,
+      // com esse aporte, todos os objetivos de vida até a renda são pagos? (false = algum não cabe em nenhum aporte)
+      objetivosNoAporte: objetivosPagos(pN, apNec),
+      // só para comparação: o aporte que bate a meta se não houvesse os objetivos de vida
+      aporteSemObjetivos: (p.objetivos || []).length ? aporteNecessario(Object.assign({}, pN, { objetivos: [] }), p.metaHoje, base) : null,
       serie: longa.serie,
       eventos: longa.eventos.filter(function (e) { return e.mes <= N; }),
       entradas: longa.entradas.filter(function (e) { return e.mes <= N; })
@@ -200,17 +206,24 @@
 
   /**
    * Menor aporte mensal (o do 1º ano, se reajusteAporte) que leva o patrimônio no mês `meses`
-   * a ≥ meta (base 'nominal' = valor futuro, padrão; 'real' = R$ de hoje),
-   * respeitando as regras dos objetivos.
+   * a ≥ meta (base 'nominal' = valor futuro, padrão; 'real' = R$ de hoje) E paga todos os objetivos
+   * de vida até lá (decisão de 11/12/2026: o aporte mostrado é o do plano completo).
+   * Com os objetivos exigidos, a regra é monótona — mais aporte nunca desfaz um objetivo pago nem
+   * reduz o patrimônio final —, então a bissecção acha o mínimo. Sem essa exigência não era: um aporte
+   * pequeno "batia" a meta justamente por não pagar o objetivo.
    * Retorna 0 se a meta já é atingida sem aporte; null se for impossível
    * (meta infinita ou exigiria mais de R$ 100 milhões/mês).
+   * Se algum objetivo não pode ser pago com nenhum aporte (ex.: vence antes do 1º aporte), exige só a meta
+   * para esse caso; quem chama pode conferir com `objetivosPagos`.
    */
   function aporteNecessario(p, metaHoje, baseComparacao) {
     if (!isFinite(metaHoje)) return null;
     const base = baseComparacao === 'real' ? 'real' : 'nominal';
-    const ok = function (a) {
-      return simular(Object.assign({}, p, { aporteMensal: a })).final[base] >= metaHoje;
-    };
+    const N = p.meses;
+    const roda = a => simular(Object.assign({}, p, { aporteMensal: a }));
+    const pagaTudo = r => r.eventos.every(e => e.mes > N || e.atingido);
+    let exigeObjetivos = (p.objetivos || []).length > 0 && pagaTudo(roda(1e8));
+    const ok = a => { const r = roda(a); return r.final[base] >= metaHoje && (!exigeObjetivos || pagaTudo(r)); };
     if (ok(0)) return 0;
     let hi = 1000;
     while (!ok(hi)) {
@@ -223,6 +236,11 @@
       if (ok(mid)) hi = mid; else lo = mid;
     }
     return hi;
+  }
+  /** os objetivos de vida que vencem até o mês N são todos pagos com esse aporte? */
+  function objetivosPagos(p, aporte) {
+    if (aporte === null) return false;
+    return simular(Object.assign({}, p, { aporteMensal: aporte })).eventos.every(e => e.mes > p.meses || e.atingido);
   }
 
   /* ---------- fase de utilização: curvas de consumo (modelo da planilha) ---------- */
@@ -339,6 +357,7 @@
     simular: simular,
     planejarCenario: planejarCenario,
     aporteNecessario: aporteNecessario,
+    objetivosPagos: objetivosPagos,
     curvasConsumo: curvasConsumo,
     rendaPerpetua: rendaPerpetua,
     aporteDoMes: aporteDoMes,
