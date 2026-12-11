@@ -128,7 +128,12 @@ function lerRendimento(capital){
 function lerFinanciamento(mesCompra){
   const f = {ativo: $('onFin').checked, modo: seg.finModo, valorFinanciado: money('finValor'), cetAnual: num('finCet')/100,
     prazoMeses: Math.round(num('finPrazo')), sistema: seg.sistema, mesInicio: mesCompra};
-  if(seg.finModo !== 'proposta') return f;
+  if(seg.finModo !== 'proposta'){
+    // parcelas por safra: só com "Só o CET" (crédito rural, máquinas, veículos)
+    f.periodicidade = +$('finPer').value;
+    if(f.periodicidade > 1) f.carenciaMeses = Math.round(num('finCarencia'));
+    return f;
+  }
   return Object.assign(f, {jurosNominalAnual: num('finJuros')/100, trMensal: num('finTr')/100, tabelaMIP: lerMip(),
     idadeMesesHoje: Math.round(num('finIdade')) * 12 + idadeMesesExtra, dfiMensal: num('finDfi')/100,
     tacMensal: money('finTac'), despesasIniciais: money('finDesp'), dataProposta: $('finData').value});
@@ -228,7 +233,22 @@ function dicaFinanciamento(e){
   $('finProposta').hidden = !proposta;
   $('hintCet').textContent = proposta ? 'Informativo: pela regra do Banco Central, o CET não inclui a TR futura. O app calcula o custo com a TR projetada.' : 'Usado como taxa de juros, sem TR, seguros ou tarifas à parte. Prefira os dados da proposta.';
   $('hintEntrada').innerHTML = 'Entrada (sai do capital): <strong>' + fmtBRL0(Math.max(0, e.valorBem - e.financiamento.valorFinanciado)) + '</strong>';
+  // parcelas por safra
+  $('finSafra').hidden = proposta;
+  const per = proposta ? 1 : +$('finPer').value;
+  $('campoCarencia').hidden = per === 1;
+  if(!carenciaTocada) $('finCarencia').value = per === 1 ? 12 : per;
+  const n = Math.round(num('finPrazo') / per), car = Math.round(num('finCarencia'));
+  $('hintPer').textContent = per === 1 ? 'Uma parcela por mês, a 1ª um mês depois da contratação.'
+    : isFinite(n) && n >= 1 ? n + (per === 12 ? ' parcelas anuais' : ' parcelas semestrais') + ' no prazo de ' + fmtPrazo(Math.round(num('finPrazo'))) + '. Entre uma parcela e outra os juros se acumulam no saldo.'
+    : 'O prazo precisa caber ao menos uma parcela.';
+  if(per > 1 && isFinite(car)) $('hintCarencia').textContent = '1ª parcela em ' + mesAno(e.financiamento.mesInicio + car) + (car !== per ? ' (carência de ' + fmtPrazo(car) + ')' : '') + '; as seguintes a cada ' + (per === 12 ? '12' : '6') + ' meses. Escolha a data perto da colheita.';
 }
+let carenciaTocada = false;
+/** parcelas por safra: textos do card, do quadro e do PDF */
+const porSafra = c => c && c.periodicidade > 1;
+const nomePeriodo = c => c.periodicidade === 12 ? 'anual' : 'semestral';
+function rotuloParcela(c){ return porSafra(c) ? '1ª parcela ' + nomePeriodo(c) + ' (' + mesAno(c.mesCompra + c.carenciaMeses) + ')' : 'Parcela no 1º mês após a compra'; }
 
 function dicaConsorcio(e){
   const c = e.consorcio;
@@ -440,7 +460,8 @@ function linhasDoCard(id, c, inp){
   linhas.push(['Sai do capital na compra', fmtBRL0(c.desembolsoCompra) + (id === 'consorcio' && c.complemento > 0 ? '<small>inclui ' + fmtBRL0(c.complemento) + ' de complemento</small>' : '')]);
   linhas.push(['Fica investido', '<span class="' + (c.capitalAposCompra < inp.e.reservaMinima ? 'no-t' : '') + '">' + fmtBRL0(c.capitalAposCompra) + '</span>']);
   linhas.push(['Renda do capital no 1º mês', fmtBRL0(c.rendaInicial)]);
-  if(id !== 'avista') linhas.push(['Parcela no 1º mês após a compra', fmtBRL0(c.parcelaInicial) + (id === 'financiamento' && seg.sistema === 'SAC' ? '<small>cai até ' + fmtBRL0(c.parcelaFinal) + '</small>' : '')]);
+  if(id !== 'avista') linhas.push([rotuloParcela(c), fmtBRL0(c.parcelaInicial) + (id === 'financiamento' && seg.sistema === 'SAC' ? '<small>cai até ' + fmtBRL0(c.parcelaFinal) + '</small>' : '') +
+    (porSafra(c) ? '<small>renda juntada até lá ≈ ' + fmtBRL0(c.rendaAtePrimeiraParcela) + '</small>' : '')]);
   if(id === 'consorcio') { const ev = evolucaoParcela(c, inp.e.horizonteMeses); if(ev) linhas.push(['Evolução da parcela', ev]); }
   if(c.custos.aluguel > 0) linhas.push(['Aluguel até ter o bem', '<span class="no-t">' + fmtBRL0(c.custos.aluguel) + '</span><small>' + fmtPrazo(c.mesCompra) + ' de espera</small>']);
   linhas.push(['Menor capital no caminho', '<span class="' + (c.capitalMinimo < 0 ? 'no-t' : '') + '">' + fmtBRL0(Math.max(0, c.capitalMinimo)) + '</span><small>' + (c.capitalMinimo < 0 ? 'precisa de dinheiro de fora' : 'em ' + mesAno(c.mesCapitalMinimo)) + '</small>']);
@@ -475,10 +496,11 @@ function renderResposta(){
       }
     } else if(c.mesCompra !== null && c.mesCompra <= H){
       const p = c.periodo;
-      linhas += linhaLedger('1º mês após a compra', 'renda ' + fmtBRL0(c.rendaInicial) + ' × parcela ' + fmtBRL0(c.parcelaInicial));
+      linhas += porSafra(c) ? linhaLedger('Até a 1ª parcela ' + nomePeriodo(c), 'renda juntada ' + fmtBRL0(c.rendaAtePrimeiraParcela) + ' × parcela ' + fmtBRL0(c.parcelaInicial))
+        : linhaLedger('1º mês após a compra', 'renda ' + fmtBRL0(c.rendaInicial) + ' × parcela ' + fmtBRL0(c.parcelaInicial));
       linhas += linhaLedger('Em ' + fmtAnos(anos) + ', a renda pagou', fmtBRL0(p.rendaUsada) + ' de ' + fmtBRL0(p.somaParcelas) + '<small>' + fmtPct(p.cobertura || 0, 0) + ' das parcelas</small>');
       linhas += linhaLedger('Saiu do capital para completar', '<span class="' + (p.retiradoDoCapital > 0.5 ? 'no-t' : 'ok-t') + '">' + fmtBRL0(p.retiradoDoCapital) + '</span>');
-      linhas += linhaLedger('Meses em que a renda cobriu a parcela', p.mesesCobertos + ' de ' + p.mesesComParcela);
+      linhas += linhaLedger(porSafra(c) ? 'Parcelas que a renda juntada cobriu' : 'Meses em que a renda cobriu a parcela', p.mesesCobertos + ' de ' + p.mesesComParcela);
     }
     return '<div class="ans" style="--cl:var(' + k.cor + ')"><h4>' + k.nome + '</h4><div class="big ' + a.cls + '">' + a.txt + '</div>' + linhas + '</div>';
   }).join('');
@@ -512,7 +534,8 @@ function textoConclusao(){
 }
 
 function paragrafoFinanciamento(f){
-  if(f.mesEsgota === null && f.cobertura >= 1) return '<b>Financiamento:</b> mantém ' + fmtBRL0(f.capitalAposCompra) + ' investidos e a renda desse capital (' + fmtBRL0(f.rendaInicial) + ') já paga a primeira parcela (' + fmtBRL0(f.parcelaInicial) + ')' + (seg.sistema === 'SAC' ? '; no SAC a parcela cai e a folga cresce.' : '.');
+  if(f.mesEsgota === null && f.cobertura >= 1) return '<b>Financiamento:</b> mantém ' + fmtBRL0(f.capitalAposCompra) + ' investidos e a renda desse capital (' +
+    (porSafra(f) ? fmtBRL0(f.rendaAtePrimeiraParcela) + ' juntados até a 1ª parcela ' + nomePeriodo(f) : fmtBRL0(f.rendaInicial)) + ') já paga a primeira parcela (' + fmtBRL0(f.parcelaInicial) + ')' + (seg.sistema === 'SAC' ? '; no SAC a parcela cai e a folga cresce.' : '.');
   if(f.mesEsgota === null) return '<b>Financiamento:</b> no início a renda paga ' + fmtPct(f.cobertura,0) + ' da parcela e o capital desce até ' + fmtBRL0(f.capitalMinimo) + ' (' + mesAno(f.mesCapitalMinimo) + '), mas não zera.';
   return '<b>Financiamento:</b> a renda não acompanha a parcela e o capital zera em ' + fmtPrazo(f.mesEsgota) + '.';
 }
@@ -777,7 +800,7 @@ function pdfResultado(inp, r){
     linha('Sai do capital na compra', semCompra(x => fmtBRL0(x.desembolsoCompra))) +
     linha('Fica investido', semCompra(x => fmtBRL0(x.capitalAposCompra))) +
     linha('Renda do capital no 1º mês', semCompra(x => fmtBRL0(x.rendaInicial))) +
-    linha('Parcela no 1º mês após a compra', soCredito(x => fmtBRL0(x.parcelaInicial))) +
+    linha('1ª parcela', soCredito(x => fmtBRL0(x.parcelaInicial) + (porSafra(x) ? ' (' + nomePeriodo(x) + ', ' + mesAno(x.mesCompra + x.carenciaMeses) + ')' : ' (1º mês após a compra)'))) +
     linha('Renda ÷ parcela', soCredito(x => x.cobertura === null ? '—' : '<span class="' + (x.cobertura >= 1 ? 'ok' : 'no') + '">' + fmtPct(x.cobertura,0) + '</span>')) +
     linha('<strong>A renda paga a parcela?</strong>', (x, id) => { const a = respostaDe(id, x, H); return comCor(a.cls, a.txt); }) +
     linha('Renda pagou das parcelas em ' + fmtAnos(anos), soCredito(x => !x.periodo || x.periodo.somaParcelas === 0 ? '—' : fmtBRL0(x.periodo.rendaUsada) + ' de ' + fmtBRL0(x.periodo.somaParcelas) + ' (' + fmtPct(x.periodo.cobertura,0) + ')')) +
@@ -1031,6 +1054,8 @@ function iniciar(){
 
   // qualquer mudança nos formulários recalcula (delegação: vale também para campos criados depois)
   $('finIdade').addEventListener('input', () => { idadeMesesExtra = 0; });
+  $('finCarencia').addEventListener('input', () => { carenciaTocada = true; });
+  $('finPer').addEventListener('change', () => { carenciaTocada = false; });
   ['pdfFin', 'pdfCons'].forEach(id => $(id).addEventListener('change', () => importarPdf(id)));
   ['step-1', 'step-2'].forEach(id => { $(id).addEventListener('input', agendar); $(id).addEventListener('change', agendar); });
 

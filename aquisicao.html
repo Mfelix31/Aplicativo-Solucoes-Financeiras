@@ -206,6 +206,22 @@
             <div class="hint" id="hintCet">Informativo: pela regra do Banco Central, o CET não inclui a TR futura.</div>
           </div>
         </div>
+        <div class="grid" id="finSafra" hidden>
+          <div class="field">
+            <label for="finPer">Parcelas</label>
+            <select id="finPer">
+              <option value="1">Mensais</option>
+              <option value="6">Semestrais (por safra)</option>
+              <option value="12">Anuais (por safra)</option>
+            </select>
+            <div class="hint" id="hintPer"></div>
+          </div>
+          <div class="field" id="campoCarencia" hidden>
+            <label for="finCarencia">1ª parcela vence após</label>
+            <div class="row-input"><input type="number" id="finCarencia" value="12" min="1" max="36" step="1"><span class="suffix">meses</span></div>
+            <div class="hint" id="hintCarencia"></div>
+          </div>
+        </div>
         <div id="finProposta">
           <div class="grid">
             <div class="field">
