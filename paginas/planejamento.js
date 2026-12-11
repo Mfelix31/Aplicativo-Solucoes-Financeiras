@@ -573,7 +573,7 @@ function gerarPdf(){
     '<span><i style="background:repeating-linear-gradient(90deg,#003641 0 4px,transparent 4px 7px)"></i>Patrimônio necessário</span>';
 
   $('printArea').innerHTML =
-    '<div class="pr-badge">SIMULAÇÃO — NÃO É EXTRATO NEM PROMESSA DE RENTABILIDADE</div>' +
+    '<div class="pr-badge">Simulação: não é extrato nem promessa de rentabilidade</div>' +
     '<h1>Planejamento Financeiro</h1><div class="pr-sub">Simulação gerada em ' + hoje + ' · valores antes de IR</div>' +
 
     '<div class="bloco"><h2>Dados informados</h2><table>' +

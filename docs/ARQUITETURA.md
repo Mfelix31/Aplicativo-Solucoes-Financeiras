@@ -4,7 +4,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 
 ## Princípios
 
-- **Site estático, sem build.** HTML, CSS e JavaScript puros, publicados pelo GitHub Pages a partir do `main`. Nenhuma biblioteca é instalada. A única de terceiros é o pdf.js (Mozilla), guardado no próprio site em `assets/vendor/pdfjs/` e carregado sob demanda para importar PDFs na Estratégia de Aquisição (veja o `LEIAME.md` da pasta).
+- **Site estático, sem build.** HTML, CSS e JavaScript puros, publicados pelo GitHub Pages a partir do `main`. Nenhuma biblioteca é instalada. Fora do código próprio, só a fonte Source Serif 4 (`assets/vendor/fontes`, licença OFL) e o pdf.js (Mozilla), guardado no próprio site em `assets/vendor/pdfjs/` e carregado sob demanda para importar PDFs na Estratégia de Aquisição (veja o `LEIAME.md` da pasta).
 - **Cálculo separado da tela.** As regras financeiras ficam em `engine/`, em funções puras que rodam no navegador e no Node (para os testes). A página só lê os campos, chama o motor e desenha o resultado.
 - **Nada de dados pessoais.** O app pede só idade e números. Nada é enviado nem guardado fora do navegador; a única coisa lembrada é o tema e se as dicas das etapas estão ocultas.
 - **Dados com fonte e data.** Toda tabela ou referência de mercado registra de onde veio e quando foi conferida. Se uma consulta falha, a página mostra o valor de referência identificado como tal, ou um traço; nunca um número inventado.
@@ -26,7 +26,8 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | Arquivo | Global | O que faz |
 |---|---|---|
 | `tema.js` | `Tema` | Tema claro (padrão) ou escuro, lembrado entre as páginas. Carrega no `<head>`, antes do CSS, para não piscar. |
-| `base.css` | — | Paleta da marca nos dois temas (tokens `--ink`, `--line`, `--red`…), barra de navegação e regras globais. |
+| `base.css` | — | Paleta nos dois temas (tokens `--ink`, `--line`, `--latao`, `--r`, `--f-titulo`…), fonte dos títulos, barra de navegação e regras globais. |
+| `relatorio.css` | — | Visual comum dos PDFs (impressão): títulos em serifa, filetes de latão, tabelas finas, cabeçalho "Documento de uso exclusivo do cooperado", rodapé de confidencialidade e "Página X de Y". Carregado depois do CSS da página. |
 | `componentes.css` | — | Etapas, painéis, campos, indicadores, gráfico e avisos das páginas da Consultoria. |
 | `formato.js` | `Formato` | Moeda, porcentagem, prazos e máscara de valores no padrão brasileiro. Valor que não é número aparece como "—", nunca como zero; `primeiroInvalido` procura NaN num resultado antes de mostrá-lo. |
 | `grafico.js` | `Grafico` | Gráfico de linhas em canvas com tooltip, nas cores do tema. |
@@ -46,7 +47,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `dados/itcmd-uf.js` | `ItcmdUF` | Planejamento Sucessório: ITCMD dos 27 estados, com lei e data de revisão |
 | `dados/tabuas-br-ems.js` | `TabuasBREMS` | Planejamento Sucessório: tábuas de mortalidade da SUSEP |
 | `dados/referencias-mercado.js` | `ReferenciasMercado` | Página inicial: valores de referência enquanto o BCB não responde |
-| `dados/ibovespa.json` | — | Página inicial: fechamento do Ibovespa, gravado pela automação diária |
+| `dados/ibovespa.json` | — | Página inicial: cópia de reserva do fechamento do Ibovespa, publicada com o site. O arquivo atualizado todo dia fica no ramo `dados` (`ibovespa.json`), lido direto pela página. |
 
 O calendário do Simulador depende do dia da aplicação, por isso o `InvestEngine` cria uma calculadora para uma data: `InvestEngine.calculadora(new Date())`. Nos testes, a data é fixa, o que torna os resultados reproduzíveis.
 
@@ -69,7 +70,7 @@ Os motores e os arquivos de dados usam o mesmo padrão de módulo, que funciona 
 Em toda página, nesta ordem:
 
 1. `assets/tema.js` (no `<head>`, sem `defer`)
-2. `assets/base.css` → `assets/componentes.css` (se usar) → `assets/ajuda.css` → `paginas/<página>.css`
+2. `assets/base.css` → `assets/componentes.css` (se usar) → `assets/ajuda.css` → `paginas/<página>.css` → `assets/relatorio.css` (páginas com PDF)
 3. No fim do `<body>`: `assets/formato.js`, `assets/grafico.js`, `assets/bcb.js` (os que a página usar) → `dados/*.js` → `engine/*.js` → `paginas/<página>.js`
 4. Depois: `assets/ajuda.js` → `paginas/<página>-ajuda.js`
 5. Por último: `assets/offline.js` (registra o modo offline)
@@ -81,10 +82,10 @@ O teste `tests/paginas.test.js` confere que todo arquivo referenciado existe; `t
 | Workflow | Quando roda | O que faz |
 |---|---|---|
 | `testes.yml` | A cada envio e pull request | Dois jobs: `motores` (`npm test`) e `tela` (`npm run test:tela`, Playwright num Chromium). Um X vermelho no commit indica teste quebrado; se a tela falhar, o relatório fica nos artefatos da execução. |
-| `ibovespa.yml` | Dias úteis, depois do pregão (ou à mão) | Roda `scripts/atualizar-ibovespa.js`, que lê o fechamento publicado pela B3 e grava `dados/ibovespa.json`. Se a B3 mudar o formato, falha sem gravar. |
+| `ibovespa.yml` | Dias úteis, depois do pregão (ou à mão) | Roda `scripts/atualizar-ibovespa.js`, que lê o fechamento publicado pela B3 e grava `ibovespa.json` no ramo `dados`. Se a B3 mudar o formato ou demorar mais de 30 s, falha sem gravar. |
 | `revisao-dados.yml` | Dia 2 de jan, abr, jul e out (ou à mão) | Roda `scripts/verificar-dados.js` e abre uma issue com as tabelas do Sucessório a revisar. |
 
-Os commits automáticos do Ibovespa ("Ibovespa: fechamento de AAAA-MM-DD") são esperados e não precisam de revisão.
+O Ibovespa diário é gravado no ramo `dados` (só com `ibovespa.json` e um `LEIAME.md`), e não no `main`: o histórico do site fica só com mudanças de verdade e o GitHub Pages não é republicado todo dia. A rotina lê o script do `main` e grava o arquivo nesse ramo.
 
 ## Pontos de atenção conhecidos
 

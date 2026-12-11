@@ -1,4 +1,6 @@
-# Atualiza dados/ibovespa.json com o fechamento do Ibovespa publicado pela B3 (scripts/atualizar-ibovespa.js).
+# Atualiza o fechamento do Ibovespa publicado pela B3 (scripts/atualizar-ibovespa.js).
+# O arquivo fica no ramo `dados` (ibovespa.json), e não no `main`: assim os commits diários não enchem o
+# histórico do site nem republicam o GitHub Pages todo dia. A página inicial lê o arquivo direto desse ramo.
 # Roda nos dias úteis depois do pregão; também pode ser disparado à mão em Actions → "Ibovespa (B3)" → Run workflow.
 # Se a B3 não responder ou mudar o formato, a execução falha sem gravar nada e o painel mantém o último fechamento válido.
 name: Ibovespa (B3)
@@ -20,17 +22,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4            # o script, do main
+      - uses: actions/checkout@v4            # o arquivo, do ramo dados
+        with:
+          ref: dados
+          path: ramo-dados
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: node scripts/atualizar-ibovespa.js
-      - run: ls -l dados/ibovespa.json && head -c 400 dados/ibovespa.json || true
-      - name: Gravar se houver fechamento novo
+        env:
+          IBOVESPA_ARQUIVO: ramo-dados/ibovespa.json
+      - run: head -c 400 ramo-dados/ibovespa.json || true
+      - name: Gravar no ramo dados se houver fechamento novo
+        working-directory: ramo-dados
         run: |
-          if [ -z "$(git status --porcelain -- dados/ibovespa.json)" ]; then echo "Nada a gravar."; exit 0; fi
+          if [ -z "$(git status --porcelain -- ibovespa.json)" ]; then echo "Nada a gravar."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dados/ibovespa.json
-          git commit -m "Ibovespa: fechamento de $(node -p "require('./dados/ibovespa.json').fechamento.data")"
-          git push
+          git add ibovespa.json
+          git commit -m "Ibovespa: fechamento de $(node -p "require('./ibovespa.json').fechamento.data")"
+          git push origin HEAD:dados

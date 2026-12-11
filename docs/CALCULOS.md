@@ -92,7 +92,7 @@ Motor: `engine/sucessao.js` · testes: `tests/sucessao.test.js`.
 | Expectativa da Selic | Banco Central | Boletim Focus (API Olinda) | Semanal; é expectativa de mercado, não previsão oficial |
 | Dólar | Banco Central | PTAX de venda, SGS 1 | Diária |
 | TR (poupança) | Banco Central | SGS 226: mediana dos últimos 20 períodos mensais (a TR dos períodos que começam em fim de semana é menor) | Ao vivo no Simulador; referência guardada em `dados/referencias-mercado.js` |
-| Ibovespa | B3 | Estatísticas históricas do índice | Diária, pela automação `ibovespa.yml` |
+| Ibovespa | B3 | Estatísticas históricas do índice | Diária, pela automação `ibovespa.yml`, no ramo `dados` |
 | Valores de referência | `dados/referencias-mercado.js` | Selic, CDI e IPCA com data | Manual, quando o simulador muda os padrões |
 | ITCMD | Leis estaduais (MT, MS, RO, PA) e itcmd.com.br (demais) | `dados/itcmd-uf.js`, com `revisadoEm` por estado | Revisão trimestral (issue automática) |
 | Tábuas de mortalidade | SUSEP | BR-EMSmt v.2021 e v.2026 | Quando a SUSEP publicar nova versão |

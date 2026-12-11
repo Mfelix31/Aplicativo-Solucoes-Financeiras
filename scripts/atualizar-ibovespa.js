@@ -16,7 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const ARQUIVO = path.join(__dirname, '..', 'dados', 'ibovespa.json');
+// Na rotina do GitHub, o arquivo fica no ramo `dados` (IBOVESPA_ARQUIVO aponta para ele); localmente, dados/ibovespa.json.
+const ARQUIVO = process.env.IBOVESPA_ARQUIVO ? path.resolve(process.env.IBOVESPA_ARQUIVO) : path.join(__dirname, '..', 'dados', 'ibovespa.json');
 const BASE = 'https://sistemaswebb3-listados.b3.com.br/indexStatisticsProxy/IndexCall/GetPortfolioDay/';
 const PAGINA = 'https://b3.com.br/en_us/market-data-and-indices/indices/broad-indices/indice-ibovespa-ibovespa-historic-statistics.htm';
 const FAIXA = [10000, 1000000]; // pontos plausíveis para o Ibovespa
