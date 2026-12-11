@@ -31,6 +31,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `formato.js` | `Formato` | Moeda, porcentagem, prazos e máscara de valores no padrão brasileiro. Valor que não é número aparece como "—", nunca como zero; `primeiroInvalido` procura NaN num resultado antes de mostrá-lo. |
 | `grafico.js` | `Grafico` | Gráfico de linhas em canvas com tooltip, nas cores do tema. |
 | `bcb.js` | `BCB` | Consultas ao Banco Central (Meta Selic, IPCA 12 meses, Focus, PTAX, TR), com prazo de 8 s (`fetchComPrazo`) e faixa de plausibilidade. |
+| `offline.js` + `sw.js` (na raiz) | — | Modo offline: o service worker guarda só os arquivos do site (lista em `sw.js`, conferida por `tests/offline.test.js`). Com internet, tudo vem da rede e a cópia é atualizada; sem internet, abre a cópia. Não guarda dados digitados. Ao criar um arquivo novo usado por uma página, inclua-o na lista. |
 | `ajuda.js` + `ajuda.css` | `Ajuda` | Botão "?", balão, dica no topo das etapas e guia "Como usar". |
 
 ## Motores e dados
@@ -70,7 +71,8 @@ Em toda página, nesta ordem:
 1. `assets/tema.js` (no `<head>`, sem `defer`)
 2. `assets/base.css` → `assets/componentes.css` (se usar) → `assets/ajuda.css` → `paginas/<página>.css`
 3. No fim do `<body>`: `assets/formato.js`, `assets/grafico.js`, `assets/bcb.js` (os que a página usar) → `dados/*.js` → `engine/*.js` → `paginas/<página>.js`
-4. Por último: `assets/ajuda.js` → `paginas/<página>-ajuda.js`
+4. Depois: `assets/ajuda.js` → `paginas/<página>-ajuda.js`
+5. Por último: `assets/offline.js` (registra o modo offline)
 
 O teste `tests/paginas.test.js` confere que todo arquivo referenciado existe; `tests/ajuda.test.js` confere a ordem da ajuda.
 

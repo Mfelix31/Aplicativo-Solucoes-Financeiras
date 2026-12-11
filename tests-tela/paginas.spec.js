@@ -128,3 +128,23 @@ test('Sucessão: arquivo de simulação malformado gera mensagem, nunca falha em
   await page.setInputFiles('input[type=file]', { name: 'y.json', mimeType: 'application/json', buffer: Buffer.from('{"modulo":"sucessao","salvoEm":123,"campos":{"idade":"60"}}') });
   await expect(page.locator('#arquivoMsg')).toContainText('data não informada');
 });
+
+test('modo offline: depois da 1ª visita, as 5 páginas abrem e calculam sem internet', async ({ context, page }) => {
+  const erros = await abrir(page, 'index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();                       // a partir daqui o service worker controla a página
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  for (const p of PAGINAS) {
+    await page.goto('/' + p);
+    await page.waitForTimeout(700);
+    await expect(page.locator('body')).not.toContainText('não encontrado');
+    const texto = await textoDaPagina(page);
+    expect(texto, p).not.toMatch(/\bNaN\b/);
+  }
+  // o Planejamento calcula offline (motor e formatação vieram da cópia guardada)
+  await page.goto('/planejamento.html');
+  await expect(page.locator('#k_meta')).not.toHaveText('—');
+  await context.setOffline(false);
+  expect(erros).toEqual([]);
+});
