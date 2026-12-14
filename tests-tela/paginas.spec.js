@@ -162,6 +162,37 @@ test('ALM: exemplo, choques e projeção de + R$ 5 mi aparecem em R$ sem NaN', a
   expect(erros).toEqual([]);
 });
 
+test('ALM: histórico mês a mês fica neste navegador, sobrevive ao recarregar e pode ser apagado', async ({ page }) => {
+  const erros = await abrir(page, 'alm.html');
+  await expect(page.locator('#histVazio')).toBeVisible();
+  await page.click('#btnExemplo');
+  await page.click('#btnGuardarMes');
+  await expect(page.locator('#histMsg')).toContainText('data-base');      // sem data-base, não guarda
+  await page.fill('#dataBase', '2026-10');
+  await page.click('#btnGuardarMes');
+  await expect(page.locator('#tbHistorico tr')).toHaveCount(1);
+  await expect(page.locator('#tbHistorico')).toContainText('out/2026');
+  await expect(page.locator('#tbHistorico')).toContainText('Perda de R$');
+  await page.fill('#dataBase', '2026-09');
+  await page.click('#btnGuardarMes');
+  await page.click('#btnGuardarMes');                                         // o mesmo mês substitui
+  await expect(page.locator('#tbHistorico tr')).toHaveCount(2);
+  const guardado = await page.evaluate(() => localStorage.getItem('alm-historico-v1'));
+  expect(guardado).not.toContain('Empréstimo');                              // só o resumo, nunca a tabela
+  await page.reload();
+  await expect(page.locator('#tbHistorico tr')).toHaveCount(2);
+  await expect(page.locator('#tbHistorico tr').first()).toContainText('set/2026');
+  await page.locator('#tbHistorico .btn-rm').first().click();
+  await expect(page.locator('#tbHistorico tr')).toHaveCount(1);
+  await page.click('#btnApagarHist');
+  await expect(page.locator('#tbHistorico tr')).toHaveCount(1);              // primeiro clique só pede confirmação
+  await page.click('#btnApagarHist');
+  await expect(page.locator('#tbHistorico tr')).toHaveCount(0);
+  await expect(page.locator('#histVazio')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('alm-historico-v1'))).toBeNull();
+  expect(erros).toEqual([]);
+});
+
 test('modo offline: depois da 1ª visita, as 6 páginas abrem e calculam sem internet', async ({ context, page }) => {
   const erros = await abrir(page, 'index.html');
   await page.evaluate(() => navigator.serviceWorker.ready);

@@ -11,7 +11,8 @@ Ajuda.iniciar({
       { titulo: 'Conceitos', texto: 'O que são ΔEVE e ΔNII, os seis cenários de choque da Circular BCB 3.876 e como o ALM transforma essas medidas em decisão. No fim há o ranking das instituições que publicam a Tabela IRRBB1.' }
     ],
     dicas: [
-      'Nada é guardado: ao fechar a página, a tabela some. Use **Copiar tabela** para levar para uma planilha e **Colar do Excel** para trazer de volta.',
+      'Ao fechar a página, a tabela some. Use **Copiar tabela** para levar para uma planilha e **Colar do Excel** para trazer de volta.',
+      'O **histórico mês a mês** guarda o resumo de cada data-base neste navegador (nada é enviado). Em outro computador ou navegador, ele começa vazio.',
       'Nas tabelas, cada número vem escrito como **perda** ou **ganho**. Por trás, vale a convenção da Circular 3.876: positivo é perda (valor no cenário base menos valor no cenário chocado).',
       'Use **Imprimir ou salvar em PDF** para levar o resumo, o balanço, a liquidez e a projeção ao comitê.',
       'É uma ferramenta de gestão e projeção. O número regulatório tem regras a mais (opcionalidades, limites de prazo dos depósitos sem vencimento, agregação por moeda).'
@@ -33,6 +34,7 @@ Ajuda.iniciar({
     'ALM: onde o risco de juros vira decisão': 'ALM é a gestão conjunta de ativos e passivos. O comitê decide prazo, indexador e preço; o ΔNII e o ΔEVE mostram o efeito dessas decisões.',
     'Balanço de hoje': 'Uma linha por produto. Pós-fixado (CDI) reprecifica no próximo dia útil, seja qual for o prazo. No prefixado, escolha se o saldo amortiza em parcelas até o prazo (crédito, repasse) ou vence de uma vez (RDC, LCA). Depósito à vista e poupança vão como "Sem vencimento", com o prazo comportamental no campo de prazo.\n\nSe o relatório vier por produto e prazo, várias linhas do mesmo produto em prazos diferentes deixam o cálculo mais preciso.',
     'Mapa de gaps de reapreçamento': 'Quanto de ativo e de passivo reprecifica em cada faixa de prazo. Gap negativo no curto prazo indica balanço passivo-sensível: a alta de juros encarece a captação antes de a receita do crédito subir.',
+    'Histórico mês a mês': 'Um resumo por data-base: margem, gap até 12 meses, pior ΔNII e pior ΔEVE, com os percentuais e o DGAP. Fica só neste navegador, no armazenamento local; a tabela do balanço não é guardada. O × remove um mês; "Apagar o histórico" pede um segundo clique para confirmar.',
     'Resultado dos choques': 'ΔEVE e ΔNII em cada cenário, escritos como perda ou ganho. O pior ΔEVE é o número que a Tabela IRRBB1 mostra na linha "Variação máxima". Abaixo dos destaques, o uso de cada limite da política.',
     'Operações planejadas': 'Operações que ainda não aconteceram. Cada uma soma ao balanço de hoje; com "Fechar o balanço automaticamente", a diferença entre ativo e passivo novos vira funding pós ou aplicação na central.',
     'Hoje × com as operações': 'O mesmo cálculo da etapa 1 feito duas vezes: com o balanço de hoje e com as operações planejadas somadas. A coluna Diferença mostra o efeito das operações.'

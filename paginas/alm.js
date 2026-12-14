@@ -1,7 +1,8 @@
 /*
  * ALM e Risco de Juros (alm.html) — lógica da página.
  * Lê o balanço e as operações digitados, chama o motor (engine/alm.js) e desenha tabelas e gráficos.
- * Nada é guardado: o balanço fica só na memória da página (use "Copiar tabela" para levar).
+ * O balanço fica só na memória da página (use "Copiar tabela" para levar). Exceção do projeto, só neste módulo:
+ * o histórico mês a mês guarda o resumo de cada data-base no localStorage (chave HIST_CHAVE), nunca a tabela.
  * Etapas: 1 balanço de hoje (com o resumo no topo), 2 liquidez, 3 projeção, 4 conceitos.
  */
 (function(){
@@ -312,6 +313,50 @@ function desenharProjecao(proj, p){
   grafBarras('grafGapsComp', a.gaps.map((g, i) => ({nome: g.nome, hoje: g.gap, proj: b.gaps[i].gap})), [{k: 'hoje', nome: 'Hoje', cls: 'b-a'}, {k: 'proj', nome: 'Com as operações', cls: 'b-b'}], 'Gap por faixa, hoje e com as operações planejadas');
 }
 
+/* ---------- histórico mês a mês (localStorage, só o resumo) ---------- */
+const HIST_CHAVE = 'alm-historico-v1';
+function lerHistorico(){
+  try { const v = JSON.parse(localStorage.getItem(HIST_CHAVE) || '[]'); return Array.isArray(v) ? v.filter(h => h && typeof h.dataBase === 'string') : []; }
+  catch(e){ return []; }
+}
+function gravarHistorico(lista){
+  try { if(lista.length) localStorage.setItem(HIST_CHAVE, JSON.stringify(lista)); else localStorage.removeItem(HIST_CHAVE); return true; }
+  catch(e){ return false; }
+}
+const msgHist = t => { $('histMsg').textContent = t; };
+function desenharHistorico(){
+  const H = lerHistorico();
+  $('histVazio').classList.toggle('hidden', H.length > 0);
+  $('btnApagarHist').disabled = !H.length;
+  $('tbHistorico').innerHTML = H.map(h => '<tr><td>' + esc(mesAno(h.dataBase) || h.dataBase) + '</td><td class="n">' + brl(h.margem) + '</td><td class="n' + (h.gap12m < 0 ? ' neg' : '') + '">' + brl(h.gap12m) + '</td><td class="n">' + perdaGanho(h.piorNii) + '</td><td class="n">' + pp(h.niiPctMargem) + '</td><td class="n">' + perdaGanho(h.piorEve) + '</td><td class="n">' + pp(h.evePctNivel1) + '</td><td class="n">' + anos(h.dgap) + '</td><td><button type="button" class="btn-rm" data-db="' + esc(h.dataBase) + '" aria-label="Remover ' + esc(mesAno(h.dataBase)) + '">×</button></td></tr>').join('');
+  $('tbHistorico').querySelectorAll('.btn-rm').forEach(b => b.addEventListener('click', () => {
+    gravarHistorico(lerHistorico().filter(h => h.dataBase !== b.dataset.db));
+    msgHist('Removido: ' + (mesAno(b.dataset.db) || b.dataset.db) + '.');
+    desenharHistorico();
+  }));
+  if(H.length) grafBarras('grafHistorico', H.map(h => ({nome: mesAno(h.dataBase) || h.dataBase, eve: Number(h.piorEve) || 0, nii: Number(h.piorNii) || 0})), [{k: 'eve', nome: 'Pior ΔEVE', cls: 'b-a'}, {k: 'nii', nome: 'Pior ΔNII', cls: 'b-b'}], 'Pior ΔEVE e pior ΔNII por data-base');
+  else $('grafHistorico').innerHTML = '';
+}
+function guardarMes(){
+  const p = params();
+  if(!ultimo){ msgHist('Preencha o balanço antes de guardar.'); return; }
+  const reg = E.registroHistorico(p.dataBase, ultimo.proj.hoje, p);
+  if(!reg){ msgHist('Preencha a data-base nas premissas antes de guardar.'); $('dataBase').focus(); return; }
+  const existia = lerHistorico().some(h => h.dataBase === reg.dataBase);
+  if(!gravarHistorico(E.mesclarHistorico(lerHistorico(), reg))){ msgHist('Este navegador não deixou guardar (modo privado ou armazenamento cheio).'); return; }
+  msgHist((existia ? 'Atualizado: ' : 'Guardado: ') + mesAno(reg.dataBase) + '.');
+  desenharHistorico();
+}
+let confirmarApagar = false;
+function apagarHistorico(){
+  if(!confirmarApagar){ confirmarApagar = true; $('btnApagarHist').textContent = 'Confirmar: apagar tudo'; msgHist('Clique de novo para apagar todos os meses.'); return; }
+  confirmarApagar = false;
+  $('btnApagarHist').textContent = 'Apagar o histórico';
+  gravarHistorico([]);
+  msgHist('Histórico apagado.');
+  desenharHistorico();
+}
+
 /* ---------- navegação ---------- */
 function irPara(n){
   document.querySelectorAll('.step-btn').forEach(b => b.classList.toggle('active', b.dataset.step == String(n)));
@@ -333,9 +378,11 @@ $('btnOpAtivo').addEventListener('click', () => { operacoes.push(novaLinha('ativ
 $('btnOpPassivo').addEventListener('click', () => { operacoes.push(novaLinha('passivo', {usar: true})); desenharOps(); recalcular(); });
 ['taxaBase', 'nivel1', 'escala', 'selicAlvo', 'limNii', 'limEve', 'dataBase', 'taxaFunding', 'taxaAplicacao'].forEach(id => $(id).addEventListener('input', recalcular));
 $('btnImprimir').addEventListener('click', () => window.print());
+$('btnGuardarMes').addEventListener('click', guardarMes);
+$('btnApagarHist').addEventListener('click', apagarHistorico);
 $('fecharBalanco').addEventListener('change', recalcular);
 $('nivel1').addEventListener('blur', () => { const f = textoMoeda($('nivel1').value); if(f !== $('nivel1').value){ $('nivel1').value = f; recalcular(); } });
-window.addEventListener('resize', () => { if(ultimo){ desenharHoje(ultimo.proj.hoje, ultimo.p); desenharLiquidez(ultimo.proj.hoje); desenharProjecao(ultimo.proj, ultimo.p); } });
+window.addEventListener('resize', () => { desenharHistorico(); if(ultimo){ desenharHoje(ultimo.proj.hoje, ultimo.p); desenharLiquidez(ultimo.proj.hoje); desenharProjecao(ultimo.proj, ultimo.p); } });
 Tema.ligarBotao($('btnTema'));
 
 /* taxa base: Meta Selic de referência da plataforma */
@@ -347,6 +394,7 @@ if(ref && ref.metaSelic){
 
 desenharChoques();
 desenharMercado();
+desenharHistorico();
 desenharBase();
 desenharOps();
 recalcular();

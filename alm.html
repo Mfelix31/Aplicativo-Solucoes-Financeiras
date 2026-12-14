@@ -56,7 +56,7 @@
 
     <section class="panel">
       <h2>Premissas</h2>
-      <p class="sub">Nada é enviado nem guardado: tudo roda no seu navegador e some ao fechar a página. Para guardar, use "Copiar tabela" e cole de volta depois.</p>
+      <p class="sub">Nada é enviado: tudo roda no seu navegador. A tabela some ao fechar a página; para levá-la, use "Copiar tabela" e cole de volta depois. Só o histórico mês a mês (o resumo dos números) fica guardado neste navegador.</p>
       <div class="grid">
         <div class="field">
           <label for="dataBase">Data-base do balanço</label>
@@ -164,6 +164,25 @@
           <tbody id="tbCenarios"></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="panel" id="painelHistorico">
+      <h2>Histórico mês a mês</h2>
+      <p class="sub">Ao fechar cada mês, preencha a data-base nas premissas e clique em "Guardar este mês". Fica só neste navegador, nada é enviado, e só o resumo dos números (não a tabela). Guardar de novo o mesmo mês substitui o registro.</p>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnGuardarMes">Guardar este mês</button>
+        <button class="ghost" type="button" id="btnApagarHist">Apagar o histórico</button>
+        <span class="hint" id="histMsg" aria-live="polite"></span>
+      </div>
+      <div class="legend"><span class="lg-eve">Pior ΔEVE</span><span class="lg-nii">Pior ΔNII</span></div>
+      <div class="graf" id="grafHistorico"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Data-base</th><th class="n">Margem 12 meses</th><th class="n">Gap até 12 meses</th><th class="n">Pior ΔNII</th><th class="n">ΔNII / margem</th><th class="n">Pior ΔEVE</th><th class="n">ΔEVE / Nível I</th><th class="n">DGAP</th><th><span class="sr">Remover</span></th></tr></thead>
+          <tbody id="tbHistorico"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="histVazio">Nenhum mês guardado neste navegador.</p>
     </section>
 
     <div class="explain">
@@ -321,7 +340,7 @@
   </div>
 
   <footer>
-    <p>1 - Ferramenta educativa de gestão. Não coletamos, não armazenamos e não transmitimos dados; o processamento é feito no seu navegador e os números somem ao fechar a página.</p>
+    <p>1 - Ferramenta educativa de gestão. Não coletamos e não transmitimos dados; o processamento é feito no seu navegador. A tabela some ao fechar a página. O histórico mês a mês guarda só o resumo dos números neste navegador (armazenamento local), até você apagá-lo.</p>
     <p>2 - Premissas: choques padronizados da Circular BCB 3.876/2018 (Anexo I com redação da Resolução BCB 592/2026) para juros em reais; curva plana na taxa base com desconto contínuo; prazo em dias corridos; pós-fixado reprecifica no próximo dia útil; prefixado vence no prazo ou amortiza em parcelas mensais iguais; ΔNII pelo art. 23, § 4º, com horizonte de 12 meses e balanço constante; no cenário próprio, Selic em trajetória linear até o valor esperado; depósitos sem vencimento pelo prazo comportamental informado; liquidez pelo vencimento do principal, sem renovação; sem opcionalidades, pré-pagamento ou resgate antecipado.</p>
     <p>3 - Os resultados dependem das premissas informadas e não substituem o cálculo regulatório da instituição nem constituem recomendação.</p>
   </footer>
