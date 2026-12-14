@@ -88,14 +88,19 @@ Motor: `engine/sucessao.js` · testes: `tests/sucessao.test.js`.
 
 Motor `engine/alm.js`, testado em `tests/alm.test.js`. Segue a Circular BCB 3.876/2018 (texto consolidado, Anexo I com redação da Resolução BCB 592/2026), de forma simplificada para gestão e projeção.
 
-- **Choques (juros em reais, prefixados e pós-fixados):** paralelo 400 pb, curto 500 pb, longo 300 pb. curto(t) = 500·e^(−t/4); longo(t) = 300·(1 − e^(−t/4)). Cenários: paralelo de alta e de baixa (±400), curto de alta e de baixa (±curto), steepener (−0,65·|curto| + 0,9·|longo|) e flattener (+0,8·|curto| − 0,6·|longo|). "Escala do choque" multiplica os seis; o "seu cenário" é um choque paralelo de (Selic esperada − taxa base).
+- **Choques (juros em reais, prefixados e pós-fixados):** paralelo 400 pb, curto 500 pb, longo 300 pb. curto(t) = 500·e^(−t/4); longo(t) = 300·(1 − e^(−t/4)). Cenários: paralelo de alta e de baixa (±400), curto de alta e de baixa (±curto), steepener (−0,65·|curto| + 0,9·|longo|) e flattener (+0,8·|curto| − 0,6·|longo|). "Escala do choque" multiplica os seis.
 - **Sinal:** ΔEVE = EVE base − EVE chocado e ΔNII = NII base − NII chocado (art. 3º). Positivo é perda. O número regulatório zera ganhos por moeda; aqui os ganhos aparecem negativos.
-- **Fluxos de cada linha:** pós-fixado reprecifica todo o saldo em 1 dia útil. Prefixado "vence no prazo": saldo × (1 + taxa)^t no prazo t = dias ÷ 365. Prefixado "amortiza até o prazo": n = arredondar(12·t) parcelas iguais, cada uma com os juros até a sua data. Prefixado com prazo 0 conta como 1 dia útil.
+- **Fluxos de cada linha:** pós-fixado reprecifica todo o saldo em 1 dia útil. Prefixado "vence no prazo": saldo × (1 + taxa)^t no prazo t = dias ÷ 365. Prefixado "amortiza até o prazo": n = arredondar(12·t) parcelas iguais, cada uma com os juros até a sua data. Prefixado com prazo 0 conta como 1 dia útil. "Sem vencimento" (depósito à vista, poupança): n = arredondar(12·t) parcelas iguais até o prazo comportamental informado, sem reapreçamento antes; a escolha vence/amortiza não se aplica.
 - **ΔEVE:** curva plana na taxa base, r = ln(1 + taxa base); ΔEVE = Σ fluxo·(e^(−r·t) − e^(−max(r + choque, 0)·t)).
-- **ΔNII (art. 23, § 4º):** ΔR·Σ principal(t)·(t − 1), só para o principal que reprecifica em até 1 ano, nos cenários paralelos e no seu cenário.
+- **ΔNII (art. 23, § 4º):** ΔR·Σ principal(t)·(t − 1), só para o principal que reprecifica em até 1 ano, nos dois cenários paralelos. O pior ΔNII é o pior dos dois.
+- **Seu cenário (Selic esperada em 12 meses):** a Selic anda em linha reta de hoje até o valor esperado, d = Selic esperada − taxa base. ΔNII: pós-fixado −d·principal·(1 − t²)/2 (acompanha a trajetória); prefixado que reprecifica em t: d·principal·t·(t − 1) (trava a taxa do dia até o fim do ano). Dá cerca de metade de um choque instantâneo de mesmo tamanho. ΔEVE: choque paralelo d, instantâneo.
+- **Sensibilidade a 1 p.p.:** ΔNII e ΔEVE do paralelo de alta com 100 pb, sem a escala nem o seu cenário.
+- **Duration e DGAP:** D = Σ t·VP(fluxo) ÷ Σ VP(fluxo), com VP na taxa base, separado para ativo e passivo. DGAP = D_ativo − (VP passivo ÷ VP ativo)·D_passivo. Positivo: alta de juros reduz o valor.
+- **Limites e semáforo:** uso = (pior ΔNII ÷ margem de 12 meses) ÷ limite de ΔNII, e (pior ΔEVE ÷ Nível I) ÷ limite de ΔEVE. Abaixo de 80%: dentro do limite; de 80% a 100%: perto; acima de 100%: acima. Sem limite informado, não há semáforo.
+- **Liquidez:** o principal de cada linha entra na data de vencimento do contrato (o pós-fixado também, pelo prazo informado; prazo 0 em 1 dia), por faixa (até 30 dias, 31–90, 91–180, 181–360, 1–2 anos, acima de 2), com o acumulado. Sem renovação da captação nem caixa livre fora da tabela.
 - **Gaps:** principal de ativo e de passivo por faixa (até 1 mês, 1–3 meses, 3–6, 6–12, 1–2 anos, 2–3, 3–5, 5–10, acima de 10), com o acumulado. Margem de 12 meses = Σ saldo × taxa dos ativos − Σ saldo × taxa dos passivos.
 - **Projeção:** as operações planejadas somam ao balanço de hoje. Com "fechar o balanço", a diferença entre ativo e passivo novos vira captação pós (funding, padrão 14,75% a.a.) ou aplicação pós na central (padrão 13,65% a.a.), ambas reprecificando em 1 dia útil.
-- **Fora do modelo:** opcionalidades, pré-pagamento, resgate antecipado, prazo comportamental de depósitos sem vencimento, agregação por moeda e curva de juros por vértice.
+- **Fora do modelo:** opcionalidades, pré-pagamento, resgate antecipado, os limites regulatórios do prazo dos depósitos sem vencimento (arts. 20 e 20-A), agregação por moeda e curva de juros por vértice.
 
 ## Fontes de dados
 

@@ -19,6 +19,7 @@ button.ghost{background:transparent; border:1px solid var(--ink-faint); color:va
 .inline-check{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); margin:14px 0 12px; cursor:pointer;}
 .inline-check input{width:16px; height:16px; accent-color:var(--ink);}
 .nota{font-size:12.5px; color:var(--ink-muted); margin:12px 0 0;}
+.table-scroll{position:relative;} /* contém o .sr dos cabeçalhos (a tabela larga rola dentro) */
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
 
 /* textos da etapa 1 */
@@ -95,3 +96,25 @@ details.panel summary{cursor:pointer;}
 .b-eve{background:var(--l-meta);} .b-eve.alerta{background:var(--l-red);}
 .b-nii{background:var(--l-turq);}
 @media(max-width:560px){ .barra-linha{grid-template-columns:1fr;} .barra span{display:none;} }
+
+/* resumo, semáforo e liquidez */
+.resumo #resumoTexto{font-size:14px; margin:0 0 12px; max-width:80ch;}
+.resumo .kpis{margin-bottom:0;}
+.head-right .ghost{white-space:nowrap;}
+.semaforo{display:inline-block; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:600; white-space:nowrap; border:1px solid currentColor;}
+.semaforo.ok{color:var(--ok);}
+.semaforo.atencao{color:var(--latao-texto);}
+.semaforo.acima{color:var(--red);}
+.limites p{font-size:13px; margin:0 0 4px;}
+.limites{margin:-6px 0 12px;}
+.b-ent{fill:var(--l-meta);}
+.b-sai{fill:var(--l-red);}
+.legend .lg-ent{--c:var(--l-meta);} .legend .lg-sai{--c:var(--l-red);}
+
+@media print{
+  body{padding:0;}
+  .steps, .nav-row, .acoes, .colar, .btn-rm, .head-right, #step-4, .err-banner{display:none !important;}
+  .step-panel{display:block !important;}
+  .tab-linhas input, .tab-linhas select{border:none; background:transparent; padding:2px;}
+  .panel, .kpi{break-inside:avoid;}
+}

@@ -22,23 +22,248 @@
     <div>
       <p class="trilha"><a href="index.html">Início</a> / <a href="index.html#gestao">Gestão da Cooperativa</a></p>
       <h1>ALM e Risco de Juros (IRRBB)</h1>
-      <p>Entenda o ΔEVE e o ΔNII, monte o mapa de gaps do balanço da cooperativa, aplique os seis choques da Circular BCB 3.876 e projete o efeito de novas operações antes de fazê-las.</p>
+      <p>Monte o mapa de gaps do balanço da cooperativa, aplique os seis choques da Circular BCB 3.876, veja a liquidez por prazo e projete o efeito de novas operações antes de fazê-las. Os conceitos estão na etapa 4.</p>
     </div>
     <div class="head-right">
+      <button class="ghost" id="btnImprimir" type="button">Imprimir ou salvar em PDF</button>
       <button class="theme-toggle" id="btnTema" type="button" title="Alternar tema claro/escuro" aria-label="Alternar tema">🌙</button>
     </div>
   </header>
 
   <nav class="steps" role="tablist">
-    <button class="step-btn active" data-step="1" role="tab"><span class="n">01</span>Conceitos</button>
-    <button class="step-btn" data-step="2" role="tab"><span class="n">02</span>Balanço de hoje</button>
+    <button class="step-btn active" data-step="1" role="tab"><span class="n">01</span>Balanço de hoje</button>
+    <button class="step-btn" data-step="2" role="tab"><span class="n">02</span>Liquidez</button>
     <button class="step-btn" data-step="3" role="tab"><span class="n">03</span>Projeção</button>
+    <button class="step-btn" data-step="4" role="tab"><span class="n">04</span>Conceitos</button>
   </nav>
 
   <div class="err-banner" id="errBanner"></div>
 
+  <section class="panel resumo" id="painelResumo" aria-live="polite">
+    <h2>Resumo</h2>
+    <p class="sub" id="resumoData">Data-base do balanço: não informada.</p>
+    <p id="resumoTexto">Preencha o balanço de hoje (etapa 1) ou carregue o exemplo fictício para ver o resumo.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="k">Pior perda de margem em 12 meses (ΔNII)</div><div class="v" id="rNii">—</div><div class="s" id="rNiiTxt"></div></div>
+      <div class="kpi"><div class="k">Pior perda de valor (ΔEVE)</div><div class="v" id="rEve">—</div><div class="s" id="rEveTxt"></div></div>
+      <div class="kpi"><div class="k">Cada +1 p.p. de Selic na margem do ano</div><div class="v" id="r1pp">—</div><div class="s" id="r1ppTxt"></div></div>
+      <div class="kpi"><div class="k">Gap de duration (DGAP)</div><div class="v" id="rDgap">—</div><div class="s" id="rDgapTxt"></div></div>
+    </div>
+  </section>
+
   <!-- ========================= ETAPA 1 ========================= -->
   <div class="step-panel active" id="step-1">
+
+    <section class="panel">
+      <h2>Premissas</h2>
+      <p class="sub">Nada é enviado: tudo roda no seu navegador. A tabela some ao fechar a página; para levá-la, use "Copiar tabela" e cole de volta depois. Só o histórico mês a mês (o resumo dos números) fica guardado neste navegador.</p>
+      <div class="grid">
+        <div class="field">
+          <label for="dataBase">Data-base do balanço</label>
+          <div class="row-input"><input type="month" id="dataBase" placeholder="aaaa-mm"></div>
+          <div class="hint">O mês do relatório. Aparece no resumo e na impressão.</div>
+        </div>
+        <div class="field">
+          <label for="taxaBase">Taxa base</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="taxaBase" value="13,75"><span class="suffix">% a.a.</span></div>
+          <div class="hint" id="taxaBaseHint">Meta Selic de referência.</div>
+        </div>
+        <div class="field">
+          <label for="nivel1">Nível I</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="nivel1" placeholder="R$ 0,00"></div>
+          <div class="hint">Do DLO da cooperativa. Opcional: sem ele, os percentuais do capital ficam em branco.</div>
+        </div>
+        <div class="field">
+          <label for="escala">Escala do choque</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="escala" value="100"><span class="suffix">%</span></div>
+          <div class="hint">100% = choque oficial (±400 pb no paralelo).</div>
+        </div>
+        <div class="field">
+          <label for="selicAlvo">Seu cenário: Selic daqui a 12 meses</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="selicAlvo" placeholder="ex.: 12,25"><span class="suffix">% a.a.</span></div>
+          <div class="hint">Opcional. A Selic chega aos poucos a esse valor ao longo dos 12 meses.</div>
+        </div>
+        <div class="field">
+          <label for="limNii">Limite de ΔNII</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="limNii" placeholder="ex.: 20"><span class="suffix">% da margem</span></div>
+          <div class="hint">Da política de IRRBB (art. 31). Opcional: liga o semáforo.</div>
+        </div>
+        <div class="field">
+          <label for="limEve">Limite de ΔEVE</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="limEve" placeholder="ex.: 15"><span class="suffix">% do Nível I</span></div>
+          <div class="hint">Da política de IRRBB. Precisa do Nível I.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Balanço de hoje</h2>
+      <p class="sub">Uma linha por produto, como no relatório gerencial de ativos e passivos. Saldo em reais: completo (1.130.000.000,00) ou abreviado (1,13 bi, 403 mi, 11,8 mil).</p>
+      <div class="table-scroll">
+        <table class="tab-linhas">
+          <thead><tr><th>Lado</th><th>Indexador</th><th>Produto</th><th>Saldo</th><th>Taxa (% a.a.)</th><th>Prazo médio (dias)</th><th>Fluxo (se pré)</th><th><span class="sr">Remover</span></th></tr></thead>
+          <tbody id="linhasBase"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="baseVazia">Nenhuma linha ainda. Adicione linhas, cole do Excel ou carregue o exemplo fictício.</p>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnAddAtivo">+ Linha de ativo</button>
+        <button class="ghost" type="button" id="btnAddPassivo">+ Linha de passivo</button>
+        <button class="ghost" type="button" id="btnExemplo">Carregar exemplo fictício</button>
+        <button class="ghost" type="button" id="btnCopiar">Copiar tabela</button>
+        <button class="ghost" type="button" id="btnLimpar">Limpar</button>
+      </div>
+      <details class="colar">
+        <summary>Colar do Excel</summary>
+        <label for="colarTexto">Cole linhas com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo (separadas por tabulação ou ponto e vírgula). A tabela atual é substituída.</label>
+        <textarea id="colarTexto" rows="5" spellcheck="false"></textarea>
+        <div class="acoes"><button class="ghost" type="button" id="btnColar">Usar estas linhas</button><span class="hint" id="colarMsg"></span></div>
+      </details>
+      <p class="nota">Pós-fixado (CDI) reprecifica no próximo dia útil, seja qual for o prazo. No prefixado, "Amortiza até o prazo" espalha o saldo em parcelas mensais (crédito, repasse); "Vence no prazo" põe tudo no vencimento (RDC, LCA).</p>
+      <p class="nota"><strong>Depósito à vista e poupança:</strong> use o indexador "Sem vencimento" e ponha no prazo a premissa de permanência do saldo (prazo comportamental, em dias). O saldo é espalhado em parcelas mensais até esse prazo, sem reprecificar antes. Na taxa, o custo: 0 para o depósito à vista. No S1 a S3 a Circular limita esse prazo (arts. 20 e 20-A); no S4 esses depósitos ficam fora da modelagem regulatória (art. 20-B).</p>
+      <p class="nota"><strong>Mais precisão:</strong> um único prazo médio por produto é a maior aproximação. Se o sistema tiver o mapa de vencimentos, lance o mesmo produto em várias linhas, uma por faixa de prazo.</p>
+    </section>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">Ativo total</div><div class="v" id="kAtivo">—</div></div>
+      <div class="kpi"><div class="k">Passivo total</div><div class="v" id="kPassivo">—</div></div>
+      <div class="kpi"><div class="k">Gap pós-fixado (reprecifica em 1 dia)</div><div class="v" id="kGapPos">—</div></div>
+      <div class="kpi"><div class="k">Margem financeira de 12 meses</div><div class="v" id="kMargem">—</div></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">Duration do ativo</div><div class="v" id="kDurAtivo">—</div></div>
+      <div class="kpi"><div class="k">Duration do passivo</div><div class="v" id="kDurPassivo">—</div></div>
+      <div class="kpi"><div class="k">Gap de duration (DGAP)</div><div class="v" id="kDgap">—</div><div class="s">D<sub>ativo</sub> − (Passivo ÷ Ativo) · D<sub>passivo</sub>, a valor presente. Positivo: alta de juros reduz o valor.</div></div>
+      <div class="kpi"><div class="k">Margem do ano com +1 p.p. de Selic</div><div class="v" id="k1pp">—</div></div>
+    </div>
+
+    <section class="panel">
+      <h2>Mapa de gaps de reapreçamento</h2>
+      <p class="sub">Ativo menos passivo que reprecifica em cada faixa. Gap negativo no curto prazo: o custo da captação muda antes da receita do crédito.</p>
+      <div class="graf" id="grafGaps"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Faixa</th><th class="n">Ativo</th><th class="n">Passivo</th><th class="n">Gap</th><th class="n">Gap acumulado</th></tr></thead>
+          <tbody id="tbGaps"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Resultado dos choques</h2>
+      <p class="sub">Na tabela, cada número vem escrito como perda ou ganho; no gráfico, barra para cima é perda. Barra escura: ΔEVE; barra verde: ΔNII.</p>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Pior ΔEVE (perda de valor)</div><div class="v" id="resEve">—</div><div class="s" id="resEveTxt"></div></div>
+        <div class="kpi"><div class="k">Pior ΔNII em 12 meses (perda de margem)</div><div class="v" id="resNii">—</div><div class="s" id="resNiiTxt"></div></div>
+      </div>
+      <div class="limites" id="resLimites"></div>
+      <div class="graf" id="grafCenarios"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Cenário</th><th class="n">ΔEVE</th><th class="n">ΔNII 12 meses</th><th class="n">ΔEVE / Nível I</th><th class="n">ΔNII / margem</th></tr></thead>
+          <tbody id="tbCenarios"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="painelHistorico">
+      <h2>Histórico mês a mês</h2>
+      <p class="sub">Ao fechar cada mês, preencha a data-base nas premissas e clique em "Guardar este mês". Fica só neste navegador, nada é enviado, e só o resumo dos números (não a tabela). Guardar de novo o mesmo mês substitui o registro.</p>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnGuardarMes">Guardar este mês</button>
+        <button class="ghost" type="button" id="btnApagarHist">Apagar o histórico</button>
+        <span class="hint" id="histMsg" aria-live="polite"></span>
+      </div>
+      <div class="legend"><span class="lg-eve">Pior ΔEVE</span><span class="lg-nii">Pior ΔNII</span></div>
+      <div class="graf" id="grafHistorico"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Data-base</th><th class="n">Margem 12 meses</th><th class="n">Gap até 12 meses</th><th class="n">Pior ΔNII</th><th class="n">ΔNII / margem</th><th class="n">Pior ΔEVE</th><th class="n">ΔEVE / Nível I</th><th class="n">DGAP</th><th><span class="sr">Remover</span></th></tr></thead>
+          <tbody id="tbHistorico"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="histVazio">Nenhum mês guardado neste navegador.</p>
+    </section>
+
+    <div class="explain">
+      <p><strong>Método.</strong> Curva plana na taxa base, desconto contínuo, fluxos com juros pela taxa de cada linha. O ΔNII segue o art. 23, § 4º, da Circular 3.876, só com o que reprecifica em até 1 ano; no seu cenário, a Selic anda aos poucos e o efeito fica perto da metade de um choque instantâneo. No número regulatório o ganho vira zero; aqui aparece negativo. Não modela pré-pagamento nem resgate antecipado: serve para gestão e projeção, não para o reporte.</p>
+    </div>
+
+    <div class="nav-row"><button class="primary" type="button" data-goto="2">Ver a liquidez →</button></div>
+  </div>
+
+  <!-- ========================= ETAPA 2 (liquidez) ========================= -->
+  <div class="step-panel" id="step-2">
+
+    <section class="panel">
+      <h2>Liquidez: o que vence em cada prazo</h2>
+      <p class="sub">O mesmo balanço, com outra pergunta: o dinheiro chega a tempo? Cada saldo entra na data em que o principal vence, sem renovação. Aqui o pós-fixado entra no vencimento do contrato, não no reapreçamento de 1 dia. Gap negativo numa faixa: vence mais captação do que crédito, e a diferença precisa vir da renovação, das sobras na central ou de captação nova.</p>
+      <div class="legend"><span class="lg-ent">Entradas (ativo que vence)</span><span class="lg-sai">Saídas (passivo que vence)</span></div>
+      <div class="graf" id="grafLiquidez"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Faixa</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Gap</th><th class="n">Gap acumulado</th></tr></thead>
+          <tbody id="tbLiquidez"></tbody>
+        </table>
+      </div>
+      <p class="nota">Só o principal das linhas da etapa 1, no prazo médio informado; depósitos sem vencimento entram pelo prazo comportamental. Caixa livre e títulos de liquidez que não estão na tabela ficam de fora, e a renovação da captação não é modelada: um RDC de 9 dias costuma ser renovado, mas aqui aparece como saída.</p>
+    </section>
+
+    <div class="nav-row"><button class="ghost" type="button" data-goto="1">← Balanço de hoje</button><button class="primary" type="button" data-goto="3">Projetar operações →</button></div>
+  </div>
+
+  <!-- ========================= ETAPA 3 ========================= -->
+  <div class="step-panel" id="step-3">
+
+    <section class="panel">
+      <h2>Operações planejadas</h2>
+      <p class="sub">Lance o que ainda não aconteceu (crédito novo, captação a prazo, troca de RDC por LCA prefixada) e compare com o balanço de hoje. Desmarque "Usar" para testar uma operação de cada vez.</p>
+      <div class="table-scroll">
+        <table class="tab-linhas">
+          <thead><tr><th>Usar</th><th>Lado</th><th>Indexador</th><th>Descrição</th><th>Saldo</th><th>Taxa (% a.a.)</th><th>Prazo médio (dias)</th><th>Fluxo (se pré)</th><th><span class="sr">Remover</span></th></tr></thead>
+          <tbody id="linhasOps"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="opsVazia">Nenhuma operação planejada.</p>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnOpAtivo">+ Operação de ativo</button>
+        <button class="ghost" type="button" id="btnOpPassivo">+ Operação de passivo</button>
+      </div>
+      <label class="inline-check" for="fecharBalanco"><input type="checkbox" id="fecharBalanco" checked> Fechar o balanço automaticamente</label>
+      <div class="grid">
+        <div class="field">
+          <label for="taxaFunding">Funding da diferença: RDC pós a</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="taxaFunding" value="14,75"><span class="suffix">% a.a.</span></div>
+        </div>
+        <div class="field">
+          <label for="taxaAplicacao">Sobra aplicada na central a</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="taxaAplicacao" value="13,65"><span class="suffix">% a.a.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Hoje × com as operações</h2>
+      <p class="sub">Verde melhora, vermelho piora. Usa a taxa base, a escala, o Nível I e o seu cenário da etapa 1.</p>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Indicador</th><th class="n">Hoje</th><th class="n">Com as operações</th><th class="n">Diferença</th></tr></thead>
+          <tbody id="tbComparacao"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Gap por faixa: hoje × com as operações</h2>
+      <div class="legend"><span class="lg-hoje">Hoje</span><span class="lg-proj">Com as operações</span></div>
+      <div class="graf" id="grafGapsComp"></div>
+    </section>
+
+    <div class="nav-row"><button class="ghost" type="button" data-goto="2">← Liquidez</button><button class="primary" type="button" data-goto="4">Entender os conceitos →</button></div>
+  </div>
+
+  <!-- ========================= ETAPA 4 (conceitos) ========================= -->
+  <div class="step-panel" id="step-4">
 
     <section class="panel">
       <h2>Os dois deltas</h2>
@@ -80,13 +305,14 @@
       </ol>
       <div class="table-scroll">
         <table class="tabela">
-          <thead><tr><th>Decisão (balanço com crédito pré longo e captação pós curta)</th><th>O que acontece com o gap</th><th>Risco em ΔNII</th><th>Risco em ΔEVE</th></tr></thead>
+          <thead><tr><th>Decisão (balanço com crédito pré longo e captação pós curta)</th><th>O que acontece com o gap</th><th>Efeito no risco de margem (ΔNII)</th><th>Efeito no risco de valor (ΔEVE)</th></tr></thead>
           <tbody>
-            <tr><td>Alongar a captação (RDC ou LCA de 30 dias para 2 anos, prefixada)</td><td>Tira passivo do curtíssimo prazo e o aproxima do prazo do crédito</td><td>Cai</td><td>Cai</td></tr>
-            <tr><td>Financiar crédito prefixado longo com captação % CDI</td><td>Abre gap negativo no curto prazo</td><td>Sobe na alta</td><td>Sobe na alta</td></tr>
-            <tr><td>Conceder crédito pós-fixado ou com repactuação (CDI + spread)</td><td>O ativo reprecifica junto com o passivo</td><td>Cai</td><td>Cai</td></tr>
-            <tr><td>Deixar sobras na centralização financeira (% CDI, liquidez diária)</td><td>Ativo curto e pós: protege na alta, expõe na queda</td><td>Muda de sinal</td><td>Pouco efeito</td></tr>
-            <tr><td>Hedge com DI futuro ou swap pré × DI</td><td>Converte a posição sem mexer no cooperado</td><td>Cai</td><td>Cai</td></tr>
+            <tr><td>Alongar a captação (RDC ou LCA de 30 dias para 2 anos, prefixada)</td><td>Tira passivo do curtíssimo prazo e o aproxima do prazo do crédito</td><td>Reduz o risco na alta de juros</td><td>Reduz o risco</td></tr>
+            <tr><td>Financiar crédito prefixado longo com captação % CDI</td><td>Abre gap negativo no curto prazo</td><td>Aumenta o risco na alta de juros</td><td>Aumenta o risco na alta de juros</td></tr>
+            <tr><td>Conceder crédito pós-fixado ou com repactuação (CDI + spread)</td><td>O ativo reprecifica junto com o passivo</td><td>Reduz o risco</td><td>Reduz o risco</td></tr>
+            <tr><td>Deixar sobras na centralização financeira (% CDI, liquidez diária)</td><td>Ativo curto e pós: protege na alta, expõe na queda</td><td>Reduz o risco na alta e aumenta na queda</td><td>Pouco efeito</td></tr>
+            <tr><td>Premissa de prazo dos depósitos sem vencimento</td><td>Define quanto do passivo "parado" conta como longo</td><td>Muda o número medido</td><td>Muda muito o número medido</td></tr>
+            <tr><td>Hedge com DI futuro ou swap pré × DI</td><td>Converte a posição sem mexer no cooperado</td><td>Reduz o risco</td><td>Reduz o risco</td></tr>
           </tbody>
         </table>
       </div>
@@ -110,160 +336,12 @@
       <div class="barras" id="mercadoLista"></div>
     </details>
 
-    <div class="nav-row"><button class="primary" type="button" data-goto="2">Montar o balanço de hoje →</button></div>
-  </div>
-
-  <!-- ========================= ETAPA 2 ========================= -->
-  <div class="step-panel" id="step-2">
-
-    <section class="panel">
-      <h2>Premissas</h2>
-      <p class="sub">Nada é enviado nem guardado: tudo roda no seu navegador e some ao fechar a página. Para guardar, use "Copiar tabela" e cole de volta depois.</p>
-      <div class="grid">
-        <div class="field">
-          <label for="taxaBase">Taxa base</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="taxaBase" value="13,75"><span class="suffix">% a.a.</span></div>
-          <div class="hint" id="taxaBaseHint">Meta Selic de referência.</div>
-        </div>
-        <div class="field">
-          <label for="nivel1">Nível I</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="nivel1" placeholder="R$ 0,00"></div>
-          <div class="hint">Do DLO da cooperativa. Opcional: sem ele, os percentuais do capital ficam em branco.</div>
-        </div>
-        <div class="field">
-          <label for="escala">Escala do choque</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="escala" value="100"><span class="suffix">%</span></div>
-          <div class="hint">100% = choque oficial (±400 pb no paralelo).</div>
-        </div>
-        <div class="field">
-          <label for="selicAlvo">Seu cenário: Selic daqui a 12 meses</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="selicAlvo" placeholder="ex.: 12,25"><span class="suffix">% a.a.</span></div>
-          <div class="hint">Opcional. Vira um choque paralelo de (Selic esperada − taxa base).</div>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>Balanço de hoje</h2>
-      <p class="sub">Uma linha por produto, como no relatório gerencial de ativos e passivos. Saldo em reais: completo (1.130.000.000,00) ou abreviado (1,13 bi, 403 mi, 11,8 mil).</p>
-      <div class="table-scroll">
-        <table class="tab-linhas">
-          <thead><tr><th>Lado</th><th>Indexador</th><th>Produto</th><th>Saldo</th><th>Taxa (% a.a.)</th><th>Prazo médio (dias)</th><th>Fluxo (se pré)</th><th><span class="sr">Remover</span></th></tr></thead>
-          <tbody id="linhasBase"></tbody>
-        </table>
-      </div>
-      <p class="empty" id="baseVazia">Nenhuma linha ainda. Adicione linhas, cole do Excel ou carregue o exemplo fictício.</p>
-      <div class="acoes">
-        <button class="ghost" type="button" id="btnAddAtivo">+ Linha de ativo</button>
-        <button class="ghost" type="button" id="btnAddPassivo">+ Linha de passivo</button>
-        <button class="ghost" type="button" id="btnExemplo">Carregar exemplo fictício</button>
-        <button class="ghost" type="button" id="btnCopiar">Copiar tabela</button>
-        <button class="ghost" type="button" id="btnLimpar">Limpar</button>
-      </div>
-      <details class="colar">
-        <summary>Colar do Excel</summary>
-        <label for="colarTexto">Cole linhas com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo (separadas por tabulação ou ponto e vírgula). A tabela atual é substituída.</label>
-        <textarea id="colarTexto" rows="5" spellcheck="false"></textarea>
-        <div class="acoes"><button class="ghost" type="button" id="btnColar">Usar estas linhas</button><span class="hint" id="colarMsg"></span></div>
-      </details>
-      <p class="nota">Pós-fixado (CDI) reprecifica no próximo dia útil, seja qual for o prazo. No prefixado, "Amortiza até o prazo" espalha o saldo em parcelas mensais (crédito, repasse); "Vence no prazo" põe tudo no vencimento (RDC, LCA).</p>
-    </section>
-
-    <div class="kpis">
-      <div class="kpi"><div class="k">Ativo total</div><div class="v" id="kAtivo">—</div></div>
-      <div class="kpi"><div class="k">Passivo total</div><div class="v" id="kPassivo">—</div></div>
-      <div class="kpi"><div class="k">Gap pós-fixado (reprecifica em 1 dia)</div><div class="v" id="kGapPos">—</div></div>
-      <div class="kpi"><div class="k">Margem financeira de 12 meses</div><div class="v" id="kMargem">—</div></div>
-    </div>
-
-    <section class="panel">
-      <h2>Mapa de gaps de reapreçamento</h2>
-      <p class="sub">Ativo menos passivo que reprecifica em cada faixa. Gap negativo no curto prazo: o custo da captação muda antes da receita do crédito.</p>
-      <div class="graf" id="grafGaps"></div>
-      <div class="table-scroll">
-        <table class="tabela">
-          <thead><tr><th>Faixa</th><th class="n">Ativo</th><th class="n">Passivo</th><th class="n">Gap</th><th class="n">Gap acumulado</th></tr></thead>
-          <tbody id="tbGaps"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>Resultado dos choques</h2>
-      <p class="sub">Positivo = perda. Barra escura: ΔEVE; barra verde: ΔNII.</p>
-      <div class="kpis">
-        <div class="kpi"><div class="k">Pior ΔEVE (perda de valor)</div><div class="v" id="resEve">—</div><div class="s" id="resEveTxt"></div></div>
-        <div class="kpi"><div class="k">Pior ΔNII em 12 meses (perda de margem)</div><div class="v" id="resNii">—</div><div class="s" id="resNiiTxt"></div></div>
-      </div>
-      <div class="graf" id="grafCenarios"></div>
-      <div class="table-scroll">
-        <table class="tabela">
-          <thead><tr><th>Cenário</th><th class="n">ΔEVE</th><th class="n">ΔNII 12 meses</th><th class="n">ΔEVE / Nível I</th><th class="n">ΔNII / margem</th></tr></thead>
-          <tbody id="tbCenarios"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <div class="explain">
-      <p><strong>Método.</strong> Curva plana na taxa base, desconto contínuo, fluxos com juros pela taxa de cada linha. O ΔNII segue o art. 23, § 4º, da Circular 3.876, só com o que reprecifica em até 1 ano. No número regulatório o ganho vira zero; aqui aparece negativo. Não modela pré-pagamento, resgate antecipado nem prazo comportamental de depósitos: serve para gestão e projeção, não para o reporte.</p>
-    </div>
-
-    <div class="nav-row"><button class="ghost" type="button" data-goto="1">← Conceitos</button><button class="primary" type="button" data-goto="3">Projetar operações →</button></div>
-  </div>
-
-  <!-- ========================= ETAPA 3 ========================= -->
-  <div class="step-panel" id="step-3">
-
-    <section class="panel">
-      <h2>Operações planejadas</h2>
-      <p class="sub">Lance o que ainda não aconteceu (crédito novo, captação a prazo, troca de RDC por LCA prefixada) e compare com o balanço de hoje. Desmarque "Usar" para testar uma operação de cada vez.</p>
-      <div class="table-scroll">
-        <table class="tab-linhas">
-          <thead><tr><th>Usar</th><th>Lado</th><th>Indexador</th><th>Descrição</th><th>Saldo</th><th>Taxa (% a.a.)</th><th>Prazo médio (dias)</th><th>Fluxo (se pré)</th><th><span class="sr">Remover</span></th></tr></thead>
-          <tbody id="linhasOps"></tbody>
-        </table>
-      </div>
-      <p class="empty" id="opsVazia">Nenhuma operação planejada.</p>
-      <div class="acoes">
-        <button class="ghost" type="button" id="btnOpAtivo">+ Operação de ativo</button>
-        <button class="ghost" type="button" id="btnOpPassivo">+ Operação de passivo</button>
-      </div>
-      <label class="inline-check" for="fecharBalanco"><input type="checkbox" id="fecharBalanco" checked> Fechar o balanço automaticamente</label>
-      <div class="grid">
-        <div class="field">
-          <label for="taxaFunding">Funding da diferença: RDC pós a</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="taxaFunding" value="14,75"><span class="suffix">% a.a.</span></div>
-        </div>
-        <div class="field">
-          <label for="taxaAplicacao">Sobra aplicada na central a</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="taxaAplicacao" value="13,65"><span class="suffix">% a.a.</span></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>Hoje × com as operações</h2>
-      <p class="sub">Verde melhora, vermelho piora. Usa a taxa base, a escala, o Nível I e o seu cenário da etapa 2.</p>
-      <div class="table-scroll">
-        <table class="tabela">
-          <thead><tr><th>Indicador</th><th class="n">Hoje</th><th class="n">Com as operações</th><th class="n">Diferença</th></tr></thead>
-          <tbody id="tbComparacao"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>Gap por faixa: hoje × com as operações</h2>
-      <div class="legend"><span class="lg-hoje">Hoje</span><span class="lg-proj">Com as operações</span></div>
-      <div class="graf" id="grafGapsComp"></div>
-    </section>
-
-    <div class="nav-row"><button class="ghost" type="button" data-goto="2">← Balanço de hoje</button></div>
+    <div class="nav-row"><button class="ghost" type="button" data-goto="3">← Projeção</button><button class="primary" type="button" data-goto="1">Voltar ao balanço de hoje</button></div>
   </div>
 
   <footer>
-    <p>1 - Ferramenta educativa de gestão. Não coletamos, não armazenamos e não transmitimos dados; o processamento é feito no seu navegador e os números somem ao fechar a página.</p>
-    <p>2 - Premissas: choques padronizados da Circular BCB 3.876/2018 (Anexo I com redação da Resolução BCB 592/2026) para juros em reais; curva plana na taxa base com desconto contínuo; prazo em dias corridos; pós-fixado reprecifica no próximo dia útil; prefixado vence no prazo ou amortiza em parcelas mensais iguais; ΔNII pelo art. 23, § 4º, com horizonte de 12 meses e balanço constante; sem opcionalidades, pré-pagamento, resgate antecipado ou prazo comportamental de depósitos.</p>
+    <p>1 - Ferramenta educativa de gestão. Não coletamos e não transmitimos dados; o processamento é feito no seu navegador. A tabela some ao fechar a página. O histórico mês a mês guarda só o resumo dos números neste navegador (armazenamento local), até você apagá-lo.</p>
+    <p>2 - Premissas: choques padronizados da Circular BCB 3.876/2018 (Anexo I com redação da Resolução BCB 592/2026) para juros em reais; curva plana na taxa base com desconto contínuo; prazo em dias corridos; pós-fixado reprecifica no próximo dia útil; prefixado vence no prazo ou amortiza em parcelas mensais iguais; ΔNII pelo art. 23, § 4º, com horizonte de 12 meses e balanço constante; no cenário próprio, Selic em trajetória linear até o valor esperado; depósitos sem vencimento pelo prazo comportamental informado; liquidez pelo vencimento do principal, sem renovação; sem opcionalidades, pré-pagamento ou resgate antecipado.</p>
     <p>3 - Os resultados dependem das premissas informadas e não substituem o cálculo regulatório da instituição nem constituem recomendação.</p>
   </footer>
 </div>

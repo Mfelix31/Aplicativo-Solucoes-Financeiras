@@ -17,11 +17,20 @@
  * - ΔEVE simplificado: curva plana na taxa base (desconto contínuo, r = ln(1 + taxa)), fluxo de cada linha
  *   com os juros pela própria taxa, descontado na data em que reprecifica.
  * - ΔNII (art. 23, § 4º): ΔR · Σ fluxo(t) · (t − 1), só com o principal que reprecifica em até 1 ano,
- *   nos cenários paralelos (e no cenário próprio, também paralelo).
+ *   nos dois cenários paralelos.
+ * - Cenário próprio ("Selic daqui a 12 meses"): a Selic anda em linha reta de hoje até o valor esperado.
+ *   ΔNII: o pós-fixado acompanha a trajetória, −d · fluxo · (1 − t²) / 2; o prefixado que reprecifica em t
+ *   trava a taxa do dia, d · fluxo · t · (t − 1). Dá cerca de metade de um choque instantâneo de mesmo tamanho.
+ *   ΔEVE: curva já no nível esperado (choque paralelo d).
  * - Reapreçamento: pós-fixado (CDI) no próximo dia útil (t = 1/252), seja qual for o prazo.
  *   Prefixado "vence": tudo no prazo informado. Prefixado "amortiza": parcelas mensais iguais até o prazo.
  *   Prazo em dias corridos (t = dias ÷ 365). Prefixado com prazo 0 é tratado como 1 dia útil.
- * - Sem pré-pagamento, resgate antecipado, opcionalidades nem prazo comportamental de depósitos.
+ *   Sem vencimento (depósito à vista, poupança): parcelas mensais iguais até o prazo comportamental informado,
+ *   sem reapreçamento antes; a escolha "vence/amortiza" não se aplica.
+ * - Liquidez: o principal entra na data de vencimento do contrato (o pós-fixado também), sem renovação.
+ * - Duration: média dos prazos dos fluxos ponderada pelo valor presente na taxa base.
+ *   DGAP = D_ativo − (VP passivo ÷ VP ativo) · D_passivo.
+ * - Sem pré-pagamento, resgate antecipado nem opcionalidades.
  *   Serve para gestão e projeção, não para o reporte regulatório.
  */
 (function (root, factory) {
@@ -87,30 +96,44 @@
     return Number(s) * mult;
   }
 
+  /** indexadores aceitos: prefixado, pós-fixado (CDI) e sem vencimento (depósito à vista, poupança) */
+  const INDEXADORES = ['pre', 'pos', 'sv'];
+
+  /**
+   * parcelas de principal (sem sinal) de uma linha.
+   * porVencimento = false: datas de reapreçamento (o pós-fixado reprecifica em 1 dia útil).
+   * porVencimento = true: datas de vencimento do contrato, para o mapa de liquidez.
+   * devolve [{ t (anos), valor, pos (true se reprecifica pelo CDI) }]
+   */
+  function parcelas(linha, porVencimento) {
+    const saldo = Number(linha.saldo) || 0, prazo = Number(linha.prazo) || 0;
+    if (saldo <= 0) return [];
+    const pos = linha.indexador === 'pos';
+    if ((pos && !porVencimento) || prazo <= 0) return [{ t: porVencimento ? 1 / 365 : UM_DIA_UTIL, valor: saldo, pos }];
+    const T = prazo / 365;
+    const vence = linha.indexador === 'sv' ? false : linha.fluxo === 'vence';
+    if (vence) return [{ t: T, valor: saldo, pos: false }];
+    const n = Math.max(1, Math.round(T * 12)), lista = [];
+    for (let i = 1; i <= n; i++) lista.push({ t: T * i / n, valor: saldo / n, pos: false });
+    return lista;
+  }
+
   /**
    * fluxos de reapreçamento de uma linha do balanço.
-   * linha: { lado: 'ativo'|'passivo', indexador: 'pre'|'pos', saldo (R$), taxa (% a.a.), prazo (dias), fluxo: 'amortiza'|'vence' }
-   * devolve [{ t (anos), cf (principal + juros, com sinal), principal (com sinal) }]; ativo positivo, passivo negativo.
+   * linha: { lado: 'ativo'|'passivo', indexador: 'pre'|'pos'|'sv', saldo (R$), taxa (% a.a.), prazo (dias), fluxo: 'amortiza'|'vence' }
+   * devolve [{ t (anos), cf (principal + juros, com sinal), principal (com sinal), pos }]; ativo positivo, passivo negativo.
    */
   function fluxos(linha) {
-    const sinal = linha.lado === 'passivo' ? -1 : 1;
-    const saldo = Number(linha.saldo) || 0, taxa = (Number(linha.taxa) || 0) / 100, prazo = Number(linha.prazo) || 0;
-    if (saldo <= 0) return [];
-    if (linha.indexador === 'pos' || prazo <= 0) return [{ t: UM_DIA_UTIL, cf: sinal * saldo, principal: sinal * saldo }];
-    const T = prazo / 365;
-    if (linha.fluxo === 'vence') return [{ t: T, cf: sinal * saldo * Math.pow(1 + taxa, T), principal: sinal * saldo }];
-    const n = Math.max(1, Math.round(T * 12)), parcela = saldo / n, lista = [];
-    for (let i = 1; i <= n; i++) {
-      const t = T * i / n;
-      lista.push({ t, cf: sinal * parcela * Math.pow(1 + taxa, t), principal: sinal * parcela });
-    }
-    return lista;
+    const sinal = linha.lado === 'passivo' ? -1 : 1, taxa = (Number(linha.taxa) || 0) / 100;
+    return parcelas(linha, false).map(p => ({
+      t: p.t, cf: sinal * p.valor * (p.pos ? 1 : Math.pow(1 + taxa, p.t)), principal: sinal * p.valor, pos: p.pos
+    }));
   }
 
   /**
    * ΔEVE e ΔNII (R$, positivo = perda) de cada cenário.
    * params: { taxaBase (% a.a.), escala (1 = choque oficial), selicAlvo (% a.a. ou null) }
-   * Com selicAlvo, acrescenta o cenário próprio: choque paralelo de (selicAlvo − taxaBase).
+   * Com selicAlvo, acrescenta o cenário próprio, com a Selic chegando aos poucos a selicAlvo em 12 meses.
    */
   function simular(linhas, params) {
     const p = Object.assign({ taxaBase: 13.75, escala: 1, selicAlvo: null }, params);
@@ -119,7 +142,7 @@
     const lista = CENARIOS.map(c => ({ chave: c.chave, nome: c.nome, paralelo: c.paralelo, f: t => c.f(t) * p.escala }));
     if (p.selicAlvo != null && Number.isFinite(p.selicAlvo)) {
       const d = (p.selicAlvo - p.taxaBase) * 100;
-      lista.push({ chave: 'proprio', nome: 'Seu cenário', paralelo: true, f: () => d });
+      lista.push({ chave: 'proprio', nome: 'Seu cenário', paralelo: true, gradual: true, f: () => d });
     }
     return lista.map(c => {
       let eve = 0, nii = null;
@@ -129,7 +152,13 @@
       }
       if (c.paralelo) {
         nii = 0;
-        for (const { t, principal } of todos) if (t <= 1) nii += c.f(t) / 10000 * principal * (t - 1);
+        for (const { t, principal, pos } of todos) {
+          if (t > 1) continue;
+          const d = c.f(t) / 10000;
+          if (!c.gradual) nii += d * principal * (t - 1);
+          else if (pos) nii -= d * principal * (1 - t * t) / 2;
+          else nii += d * principal * t * (t - 1);
+        }
       }
       return { chave: c.chave, nome: c.nome, eve, nii };
     });
@@ -145,6 +174,53 @@
       acumulado += ativo - passivo;
       return { nome, ativo, passivo, gap: ativo - passivo, acumulado };
     });
+  }
+
+  /** faixas do mapa de liquidez (dias) */
+  const FAIXAS_LIQUIDEZ = [[0, 30, 'Até 30 dias'], [30, 90, '31 a 90 dias'], [90, 180, '91 a 180 dias'], [180, 360, '181 a 360 dias'], [360, 720, '1 a 2 anos'], [720, Infinity, 'Acima de 2 anos']];
+
+  /** mapa de liquidez: principal que vence em cada faixa (entradas = ativo, saídas = passivo), sem renovação */
+  function liquidez(linhas) {
+    let acumulado = 0;
+    return FAIXAS_LIQUIDEZ.map(([de, ate, nome]) => {
+      let entradas = 0, saidas = 0;
+      for (const l of linhas) for (const p of parcelas(l, true)) {
+        const dias = p.t * 365;
+        if (dias > de && dias <= ate) { if (l.lado === 'passivo') saidas += p.valor; else entradas += p.valor; }
+      }
+      acumulado += entradas - saidas;
+      return { nome, entradas, saidas, gap: entradas - saidas, acumulado };
+    });
+  }
+
+  /** duration (anos) do ativo e do passivo e gap de duration, com os fluxos descontados na taxa base */
+  function duration(linhas, params) {
+    const p = Object.assign({ taxaBase: 13.75 }, params);
+    const r = Math.log(1 + p.taxaBase / 100);
+    let vpA = 0, tA = 0, vpP = 0, tP = 0;
+    for (const { t, cf } of linhas.flatMap(fluxos)) {
+      const vp = Math.abs(cf) * Math.exp(-r * t);
+      if (cf > 0) { vpA += vp; tA += vp * t; } else { vpP += vp; tP += vp * t; }
+    }
+    const ativo = vpA ? tA / vpA : NaN, passivo = vpP ? tP / vpP : NaN;
+    return { ativo, passivo, gap: vpA ? ativo - (vpP / vpA) * (Number.isFinite(passivo) ? passivo : 0) : NaN };
+  }
+
+  /** efeito de +1 ponto percentual de Selic (choque paralelo instantâneo de 100 pb) na margem (ΔNII) e no valor (ΔEVE) */
+  function sensibilidade1pp(linhas, params) {
+    const p = Object.assign({ taxaBase: 13.75 }, params, { escala: 0.25, selicAlvo: null });
+    const alta = simular(linhas, p)[0];
+    return { nii: alta.nii, eve: alta.eve };
+  }
+
+  /**
+   * semáforo de limite: uso = valor ÷ limite. Abaixo de 80% → 'ok'; de 80% a 100% → 'atencao'; acima → 'acima'.
+   * Sem limite (vazio ou ≤ 0) ou valor inválido → null.
+   */
+  function semaforo(valorPct, limitePct) {
+    if (limitePct == null || !(limitePct > 0) || !Number.isFinite(valorPct)) return null;
+    const uso = valorPct / limitePct * 100;
+    return { uso, nivel: uso > 100 ? 'acima' : uso >= 80 ? 'atencao' : 'ok', texto: uso > 100 ? 'acima do limite' : uso >= 80 ? 'perto do limite' : 'dentro do limite' };
   }
 
   /** margem financeira de 12 meses no cenário base: Σ saldo × taxa dos ativos − Σ saldo × taxa dos passivos */
@@ -166,14 +242,15 @@
     }
     const achar = k => s.find(x => x.chave === k);
     const piorEve = s.reduce((a, b) => (b.eve > a.eve ? b : a));
-    const piorNii = s.filter(x => x.nii != null).reduce((a, b) => (b.nii > a.nii ? b : a));
+    const piorNii = s.filter(x => x.nii != null && x.chave !== 'proprio').reduce((a, b) => (b.nii > a.nii ? b : a));
     return {
       ativo, passivo, gapPos: ativoPos - passivoPos, gap12m: g[3].acumulado, margem: margem(linhas),
       niiAlta: achar('paralelo_alta').nii, niiBaixa: achar('paralelo_baixa').nii,
       niiProprio: achar('proprio') ? achar('proprio').nii : null,
       piorEve: { chave: piorEve.chave, nome: piorEve.nome, valor: piorEve.eve },
       piorNii: { chave: piorNii.chave, nome: piorNii.nome, valor: piorNii.nii },
-      cenarios: s, gaps: g
+      cenarios: s, gaps: g, liquidez: liquidez(linhas),
+      duration: duration(linhas, params), sensibilidade1pp: sensibilidade1pp(linhas, params)
     };
   }
 
@@ -199,5 +276,30 @@
     return { hoje: resumo(base, params), projetado: resumo(projetado, params), extras };
   }
 
-  return { CHOQUES_BRL, CENARIOS, FAIXAS, UM_DIA_UTIL, choque, lerNumero, lerValor, fluxos, simular, gaps, margem, resumo, fecharBalanco, projetar };
+  /**
+   * registro do histórico mês a mês: só o resumo dos números de uma data-base ("aaaa-mm"), sem a tabela.
+   * r = resumo(...); params = { taxaBase, nivel1 }. Data-base inválida → null.
+   */
+  function registroHistorico(dataBase, r, params) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(dataBase || ''))) return null;
+    const p = Object.assign({ taxaBase: 13.75, nivel1: 0 }, params);
+    const num = v => (Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+    return {
+      dataBase, taxaBase: p.taxaBase, margem: num(r.margem), gap12m: num(r.gap12m),
+      piorNii: num(r.piorNii.valor), piorNiiNome: r.piorNii.nome, niiPctMargem: num(r.margem > 0 ? r.piorNii.valor / r.margem * 100 : NaN),
+      piorEve: num(r.piorEve.valor), piorEveNome: r.piorEve.nome, evePctNivel1: num(p.nivel1 > 0 ? r.piorEve.valor / p.nivel1 * 100 : NaN),
+      dgap: num(r.duration.gap), nii1pp: num(r.sensibilidade1pp.nii)
+    };
+  }
+
+  /** junta um registro ao histórico: substitui a mesma data-base e ordena do mais antigo ao mais novo */
+  function mesclarHistorico(lista, registro) {
+    const outros = (Array.isArray(lista) ? lista : []).filter(h => h && h.dataBase !== registro.dataBase);
+    return outros.concat([registro]).sort((a, b) => String(a.dataBase).localeCompare(String(b.dataBase)));
+  }
+
+  return {
+    CHOQUES_BRL, CENARIOS, FAIXAS, FAIXAS_LIQUIDEZ, INDEXADORES, UM_DIA_UTIL, choque, lerNumero, lerValor, parcelas, fluxos, simular, gaps,
+    liquidez, duration, sensibilidade1pp, semaforo, margem, resumo, fecharBalanco, projetar, registroHistorico, mesclarHistorico
+  };
 });

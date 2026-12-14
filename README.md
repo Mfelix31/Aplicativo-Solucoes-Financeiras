@@ -15,7 +15,7 @@ Site estático (HTML, CSS e JavaScript puros), sem framework, sem etapa de build
 | Consultoria Financeira | `planejamento.html` | Quanto patrimônio é preciso para viver de renda, quanto guardar por mês e o que ajustar. |
 | Consultoria Financeira | `aquisicao.html` | Financiamento, consórcio ou à vista para comprar um bem, com o capital investido ajudando a pagar a parcela. |
 | Consultoria Financeira | `sucessao.html` | O caminho que protege a família e entrega mais na sucessão: previdência (VGBL e PGBL anual com dedução no IR), whole life, doação, holding ou offshore, nos 27 estados. |
-| Gestão da Cooperativa | `alm.html` | O risco de juros da carteira bancária (IRRBB): mapa de gaps, ΔEVE e ΔNII nos seis choques da Circular BCB 3.876 e projeção do efeito de novas operações no balanço. |
+| Gestão da Cooperativa | `alm.html` | O risco de juros da carteira bancária (IRRBB): resumo com semáforo dos limites, mapa de gaps, duration, ΔEVE e ΔNII nos seis choques da Circular BCB 3.876, mapa de liquidez por vencimento e projeção do efeito de novas operações no balanço. |
 
 Todas as páginas têm o guia **Como usar**, o botão **?** em cada campo e o tema claro ou escuro. Depois da primeira visita, o site **abre e calcula sem internet** (útil em reunião sem sinal); só as cotações do dia ficam como valor de referência.
 

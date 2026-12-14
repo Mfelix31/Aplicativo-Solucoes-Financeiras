@@ -7,7 +7,7 @@
  * A lista ARQUIVOS é conferida por tests/offline.test.js (todo arquivo que as páginas usam precisa estar nela).
  */
 'use strict';
-const CACHE = 'inteligencia-financeira-v3';
+const CACHE = 'inteligencia-financeira-v4';
 const PRAZO_REDE_MS = 4000;   // com rede lenta, depois disso usa a cópia guardada
 const ARQUIVOS = [
   './', 'index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html', 'alm.html',
