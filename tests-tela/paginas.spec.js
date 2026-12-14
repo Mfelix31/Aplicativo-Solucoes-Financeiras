@@ -162,6 +162,33 @@ test('ALM: exemplo, choques e projeção de + R$ 5 mi aparecem em R$ sem NaN', a
   expect(erros).toEqual([]);
 });
 
+test('ALM: balanço base salvo em arquivo volta igual ao carregar (dados fictícios)', async ({ page }) => {
+  const erros = await abrir(page, 'alm.html');
+  await page.click('#btnExemplo');
+  await page.fill('#dataBase', '2026-10');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btnSalvarBase')]);
+  expect(download.suggestedFilename()).toBe('balanco-base-2026-10.json');
+  const caminho = await download.path();
+  const conteudo = JSON.parse(require('fs').readFileSync(caminho, 'utf8'));
+  expect(conteudo.linhas).toHaveLength(7);
+  await page.click('#btnLimpar');
+  await page.fill('#dataBase', '');
+  await expect(page.locator('#linhasBase tr')).toHaveCount(0);
+  await page.setInputFiles('#arquivoBase', caminho);
+  await expect(page.locator('#linhasBase tr')).toHaveCount(7);
+  await expect(page.locator('#dataBase')).toHaveValue('2026-10');
+  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);   // mesmo resultado do exemplo
+  await expect(page.locator('#baseMsg')).toContainText('7 linha(s)');
+  // CSV com sem vencimento e uma linha inválida
+  await page.setInputFiles('#arquivoBase', {name: 'base.csv', mimeType: 'text/csv', buffer: Buffer.from('Lado;Indexador;Produto;Saldo;Taxa;Prazo;Fluxo\nAtivo;Pré;Crédito;10 mi;20;365;vence\nPassivo;Sem vencimento;Depósito à vista;8 mi;0;720;\nqualquer;;;;;;')});
+  await expect(page.locator('#linhasBase tr')).toHaveCount(2);
+  await expect(page.locator('#baseMsg')).toContainText('ignoradas: 4');
+  await page.setInputFiles('#arquivoBase', {name: 'ruim.json', mimeType: 'application/json', buffer: Buffer.from('{"formato":"outro"}')});
+  await expect(page.locator('#baseMsg')).toContainText('Não carreguei');
+  await expect(page.locator('#linhasBase tr')).toHaveCount(2);                // tabela intacta
+  expect(erros).toEqual([]);
+});
+
 test('ALM: histórico mês a mês fica neste navegador, sobrevive ao recarregar e pode ser apagado', async ({ page }) => {
   const erros = await abrir(page, 'alm.html');
   await expect(page.locator('#histVazio')).toBeVisible();

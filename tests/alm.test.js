@@ -193,6 +193,31 @@ test('histórico: registro só com o resumo, data-base válida e mesma data-base
   assert.deepEqual(A.mesclarHistorico(null, reg).length, 1);
 });
 
+test('arquivo do balanço base: salvar e ler de volta dá o mesmo balanço; CSV e erros', () => {
+  const l = [linha('ativo', 'pre', 300e6, 24, 1200), linha('passivo', 'sv', 50e6, 0, 720), linha('passivo', 'pos', 80e6, 14.6, 10, 'vence')];
+  l[0].produto = 'Empréstimo';
+  const arq = A.arquivoBalanco(l, '2026-10');
+  assert.equal(arq.formato, 'alm-balanco');
+  const lido = A.lerArquivoBalanco(JSON.stringify(arq));
+  assert.equal(lido.dataBase, '2026-10');
+  assert.deepEqual(lido.ignoradas, []);
+  assert.deepEqual(lido.linhas, arq.linhas);
+  assert.equal(A.arquivoBalanco(l, '2026-13').dataBase, null);
+  // tabela de texto com cabeçalho, ";" e valores abreviados
+  const csv = '\uFEFFLado;Indexador;Produto;Saldo;Taxa;Prazo;Fluxo\nAtivo;Pré;Empréstimo;2,81 bi;24,13;1237;amortiza\nPassivo;sem vencimento;Depósito à vista;R$ 50.000.000,00;0;720;\nxx;pós;?;1;1;1;v';
+  const c = A.lerArquivoBalanco(csv);
+  assert.equal(c.linhas.length, 2);
+  assert.equal(c.linhas[0].saldo, 2.81e9);
+  assert.equal(c.linhas[0].taxa, 24.13);
+  assert.equal(c.linhas[1].indexador, 'sv');
+  assert.equal(c.linhas[1].fluxo, 'vence');           // passivo sem fluxo informado
+  assert.deepEqual(c.ignoradas, [4]);
+  assert.ok(A.lerArquivoBalanco('').erro);
+  assert.ok(A.lerArquivoBalanco('{ruim').erro);
+  assert.ok(A.lerArquivoBalanco('{"formato":"outro","linhas":[]}').erro);
+  assert.ok(A.lerArquivoBalanco('{"formato":"alm-balanco","linhas":[{"lado":"ativo","saldo":-5}]}').erro);
+});
+
 test('sensibilidade a +1 p.p. e semáforo de limite (conta à mão)', () => {
   const s = A.sensibilidade1pp([linha('passivo', 'pos', 100, 14, 30)], { taxaBase: 13.75, escala: 3, selicAlvo: 10 });
   perto(s.nii, 0.01 * 100 * (1 - 1 / 252), 1e-9);   // ignora a escala e o seu cenário
