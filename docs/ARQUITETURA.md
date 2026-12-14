@@ -44,9 +44,11 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `engine/aquisicao.js` | `AquisicaoEngine` | Estratégia de Aquisição |
 | `engine/propostas.js` | `PropostasSicoob` | Estratégia de Aquisição (leitura dos PDFs do Sicoob) |
 | `engine/sucessao.js` | `SucessaoEngine` | Planejamento Sucessório |
+| `engine/alm.js` | `AlmEngine` | ALM e Risco de Juros: choques da Circular 3.876, fluxos de reapreçamento, ΔEVE, ΔNII, gaps e projeção |
 | `dados/itcmd-uf.js` | `ItcmdUF` | Planejamento Sucessório: ITCMD dos 27 estados, com lei e data de revisão |
 | `dados/tabuas-br-ems.js` | `TabuasBREMS` | Planejamento Sucessório: tábuas de mortalidade da SUSEP |
-| `dados/referencias-mercado.js` | `ReferenciasMercado` | Página inicial: valores de referência enquanto o BCB não responde |
+| `dados/referencias-mercado.js` | `ReferenciasMercado` | Página inicial: valores de referência enquanto o BCB não responde; ALM: taxa base padrão (Meta Selic) |
+| `dados/irrbb-mercado.js` | `IrrbbMercado` | ALM e Risco de Juros: Tabela IRRBB1 publicada pelas instituições (Pilar 3), com fonte e data da coleta |
 | `dados/ibovespa.json` | — | Página inicial: cópia de reserva do fechamento do Ibovespa, publicada com o site. O arquivo atualizado todo dia fica no ramo `dados` (`ibovespa.json`), lido direto pela página. |
 
 O calendário do Simulador depende do dia da aplicação, por isso o `InvestEngine` cria uma calculadora para uma data: `InvestEngine.calculadora(new Date())`. Nos testes, a data é fixa, o que torna os resultados reproduzíveis.
