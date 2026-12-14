@@ -12,6 +12,7 @@ Ajuda.iniciar({
     ],
     dicas: [
       'Ao fechar a página, a tabela some. Use **Copiar tabela** para levar para uma planilha e **Colar do Excel** para trazer de volta.',
+      'Para abrir sempre com o balanço da cooperativa, use **Salvar balanço base**: baixa um arquivo com a tabela e a data-base, que fica só no seu computador. Na próxima vez, **Carregar balanço base** e escolha o arquivo.',
       'O **histórico mês a mês** guarda o resumo de cada data-base neste navegador (nada é enviado). Em outro computador ou navegador, ele começa vazio.',
       'Nas tabelas, cada número vem escrito como **perda** ou **ganho**. Por trás, vale a convenção da Circular 3.876: positivo é perda (valor no cenário base menos valor no cenário chocado).',
       'Use **Imprimir ou salvar em PDF** para levar o resumo, o balanço, a liquidez e a projeção ao comitê.',

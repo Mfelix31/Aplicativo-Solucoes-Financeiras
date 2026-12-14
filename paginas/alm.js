@@ -152,6 +152,38 @@ function colar(){
   $('colarMsg').textContent = novas.length + ' linha(s) carregada(s)' + (ignoradas.length ? '; ignoradas: ' + ignoradas.join(', ') : '') + '.';
 }
 
+/* ---------- balanço base em arquivo (no computador de quem usa) ---------- */
+const msgBase = t => { $('baseMsg').textContent = t; };
+const textoTaxa = v => v.toLocaleString('pt-BR', {maximumFractionDigits: 6, useGrouping: false});
+function salvarBase(){
+  const validas = base.map(l => ({l, r: paraMotor(l)})).filter(x => x.r.linha);
+  if(!validas.length){ msgBase('Preencha o balanço antes de salvar.'); return; }
+  const arq = E.arquivoBalanco(validas.map(x => Object.assign({}, x.r.linha, {produto: x.l.produto})), $('dataBase').value);
+  const blob = new Blob([JSON.stringify(arq, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'balanco-base-' + (arq.dataBase || 'sem-data-base') + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  msgBase('Arquivo salvo com ' + arq.linhas.length + ' linha(s)' + (validas.length < base.length ? '; linhas com erro ficaram de fora' : '') + '.');
+}
+function carregarBase(arquivo){
+  if(!arquivo) return;
+  if(arquivo.size > 2e6){ msgBase('Arquivo grande demais para um balanço (mais de 2 MB).'); return; }
+  const leitor = new FileReader();
+  leitor.onerror = () => msgBase('Não foi possível ler o arquivo.');
+  leitor.onload = () => {
+    const r = E.lerArquivoBalanco(leitor.result);
+    if(r.erro){ msgBase('Não carreguei: ' + r.erro + '.'); return; }
+    base.splice(0, base.length, ...r.linhas.map(l => novaLinha(l.lado, {indexador: l.indexador, produto: l.produto, saldo: brl(l.saldo), taxa: textoTaxa(l.taxa), prazo: String(l.prazo), fluxo: l.fluxo})));
+    if(r.dataBase) $('dataBase').value = r.dataBase;
+    desenharBase();
+    recalcular();
+    msgBase(r.linhas.length + ' linha(s) carregada(s)' + (r.dataBase ? ', data-base ' + mesAno(r.dataBase) : '') + (r.ignoradas.length ? '; ignoradas: ' + r.ignoradas.join(', ') : '') + '.');
+  };
+  leitor.readAsText(arquivo);
+}
+
 /* ---------- parâmetros ---------- */
 function params(){
   const alvo = $('selicAlvo').value.trim();
@@ -379,6 +411,9 @@ $('btnOpPassivo').addEventListener('click', () => { operacoes.push(novaLinha('pa
 ['taxaBase', 'nivel1', 'escala', 'selicAlvo', 'limNii', 'limEve', 'dataBase', 'taxaFunding', 'taxaAplicacao'].forEach(id => $(id).addEventListener('input', recalcular));
 $('btnImprimir').addEventListener('click', () => window.print());
 $('btnGuardarMes').addEventListener('click', guardarMes);
+$('btnSalvarBase').addEventListener('click', salvarBase);
+$('btnCarregarBase').addEventListener('click', () => $('arquivoBase').click());
+$('arquivoBase').addEventListener('change', e => { carregarBase(e.target.files[0]); e.target.value = ''; });
 $('btnApagarHist').addEventListener('click', apagarHistorico);
 $('fecharBalanco').addEventListener('change', recalcular);
 $('nivel1').addEventListener('blur', () => { const f = textoMoeda($('nivel1').value); if(f !== $('nivel1').value){ $('nivel1').value = f; recalcular(); } });
