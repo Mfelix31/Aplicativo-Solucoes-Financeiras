@@ -113,6 +113,13 @@
         <button class="ghost" type="button" id="btnCopiar">Copiar tabela</button>
         <button class="ghost" type="button" id="btnLimpar">Limpar</button>
       </div>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnSalvarBase">Salvar balanço base</button>
+        <button class="ghost" type="button" id="btnCarregarBase">Carregar balanço base</button>
+        <input type="file" id="arquivoBase" accept=".json,.csv,.txt,application/json,text/csv,text/plain" class="hidden" aria-label="Arquivo do balanço base">
+        <span class="hint" id="baseMsg" aria-live="polite"></span>
+      </div>
+      <p class="nota">O <strong>balanço base</strong> fica num arquivo no seu computador: "Salvar" baixa a tabela e a data-base; "Carregar" abre esse arquivo (ou um CSV com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo) e substitui a tabela. O arquivo não é enviado a lugar nenhum.</p>
       <details class="colar">
         <summary>Colar do Excel</summary>
         <label for="colarTexto">Cole linhas com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo (separadas por tabulação ou ponto e vírgula). A tabela atual é substituída.</label>

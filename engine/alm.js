@@ -298,8 +298,70 @@
     return outros.concat([registro]).sort((a, b) => String(a.dataBase).localeCompare(String(b.dataBase)));
   }
 
+  /* ---------- arquivo do balanço base (fica no computador de quem usa; nunca no repositório) ---------- */
+  const FORMATO_ARQUIVO = 'alm-balanco';
+
+  /** conteúdo do arquivo do balanço base: { formato, versao, dataBase, linhas } com números */
+  function arquivoBalanco(linhas, dataBase) {
+    return {
+      formato: FORMATO_ARQUIVO, versao: 1, dataBase: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(dataBase || '')) ? dataBase : null,
+      linhas: linhas.map(l => ({
+        lado: l.lado === 'passivo' ? 'passivo' : 'ativo', indexador: INDEXADORES.includes(l.indexador) ? l.indexador : 'pre',
+        produto: String(l.produto || '').slice(0, 40), saldo: Number(l.saldo) || 0, taxa: Number(l.taxa) || 0, prazo: Number(l.prazo) || 0,
+        fluxo: l.fluxo === 'vence' ? 'vence' : 'amortiza'
+      }))
+    };
+  }
+
+  const semAcento = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+  /** uma linha vinda de texto ou JSON → linha do motor; null se o lado não for reconhecido */
+  function normalizarLinha(c) {
+    const lado = semAcento(c.lado);
+    const ladoOk = lado.startsWith('a') ? 'ativo' : lado.startsWith('p') && lado !== 'pre' && lado !== 'pos' ? 'passivo' : null;
+    if (!ladoOk) return null;
+    const ix = semAcento(c.indexador);
+    const indexador = ix.startsWith('pos') ? 'pos' : (ix.startsWith('sem') || ix === 'sv') ? 'sv' : 'pre';
+    const fl = semAcento(c.fluxo);
+    const fluxo = fl.startsWith('v') ? 'vence' : fl.startsWith('a') ? 'amortiza' : (ladoOk === 'ativo' ? 'amortiza' : 'vence');
+    const num = (v, f) => (typeof v === 'number' ? v : f(v));
+    const saldo = num(c.saldo, lerValor), taxa = num(c.taxa, lerNumero), prazo = num(c.prazo, lerNumero);
+    if (![saldo, taxa, prazo].every(Number.isFinite) || saldo < 0 || prazo < 0) return null;
+    return { lado: ladoOk, indexador, produto: String(c.produto || '').slice(0, 40), saldo, taxa, prazo, fluxo };
+  }
+
+  /**
+   * lê o arquivo do balanço base: o JSON salvo pelo app ou uma tabela de texto (CSV com ";" ou tabulação),
+   * com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo, nessa ordem.
+   * devolve { dataBase, linhas, ignoradas (números das linhas) } ou { erro }.
+   */
+  function lerArquivoBalanco(texto) {
+    const t = String(texto == null ? '' : texto).replace(/^\uFEFF/, '').trim();
+    if (!t) return { erro: 'arquivo vazio' };
+    if (t[0] === '{') {
+      let o;
+      try { o = JSON.parse(t); } catch (e) { return { erro: 'o arquivo não é um JSON válido' }; }
+      if (!o || o.formato !== FORMATO_ARQUIVO || !Array.isArray(o.linhas)) return { erro: 'o arquivo não é um balanço salvo por este app' };
+      const linhas = [], ignoradas = [];
+      o.linhas.forEach((l, i) => { const n = l && normalizarLinha(l); if (n) linhas.push(n); else ignoradas.push(i + 1); });
+      if (!linhas.length) return { erro: 'nenhuma linha válida no arquivo' };
+      return { dataBase: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(o.dataBase || '')) ? o.dataBase : null, linhas, ignoradas };
+    }
+    const linhas = [], ignoradas = [];
+    t.split(/\r?\n/).forEach((txt, i) => {
+      if (!txt.trim()) return;
+      const c = txt.split(/\t|;/).map(s => s.trim());
+      const n = normalizarLinha({ lado: c[0], indexador: c[1], produto: c[2], saldo: c[3], taxa: c[4], prazo: c[5], fluxo: c[6] });
+      if (n) linhas.push(n);
+      else if (i > 0 || !/lado/.test(semAcento(c[0]))) ignoradas.push(i + 1);
+    });
+    if (!linhas.length) return { erro: 'nenhuma linha reconhecida (a primeira coluna precisa ser Ativo ou Passivo)' };
+    return { dataBase: null, linhas, ignoradas };
+  }
+
   return {
     CHOQUES_BRL, CENARIOS, FAIXAS, FAIXAS_LIQUIDEZ, INDEXADORES, UM_DIA_UTIL, choque, lerNumero, lerValor, parcelas, fluxos, simular, gaps,
-    liquidez, duration, sensibilidade1pp, semaforo, margem, resumo, fecharBalanco, projetar, registroHistorico, mesclarHistorico
+    liquidez, duration, sensibilidade1pp, semaforo, margem, resumo, fecharBalanco, projetar, registroHistorico, mesclarHistorico,
+    arquivoBalanco, lerArquivoBalanco
   };
 });
