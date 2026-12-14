@@ -44,7 +44,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `engine/aquisicao.js` | `AquisicaoEngine` | Estratégia de Aquisição |
 | `engine/propostas.js` | `PropostasSicoob` | Estratégia de Aquisição (leitura dos PDFs do Sicoob) |
 | `engine/sucessao.js` | `SucessaoEngine` | Planejamento Sucessório |
-| `engine/alm.js` | `AlmEngine` | ALM e Risco de Juros: choques da Circular 3.876, fluxos de reapreçamento, ΔEVE, ΔNII, gaps e projeção |
+| `engine/alm.js` | `AlmEngine` | ALM e Risco de Juros: choques da Circular 3.876, fluxos de reapreçamento e de vencimento, ΔEVE, ΔNII, gaps, liquidez, duration, sensibilidade a 1 p.p., semáforo de limites e projeção |
 | `dados/itcmd-uf.js` | `ItcmdUF` | Planejamento Sucessório: ITCMD dos 27 estados, com lei e data de revisão |
 | `dados/tabuas-br-ems.js` | `TabuasBREMS` | Planejamento Sucessório: tábuas de mortalidade da SUSEP |
 | `dados/referencias-mercado.js` | `ReferenciasMercado` | Página inicial: valores de referência enquanto o BCB não responde; ALM: taxa base padrão (Meta Selic) |
