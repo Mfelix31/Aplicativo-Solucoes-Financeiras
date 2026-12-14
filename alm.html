@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALM e Risco de Juros (IRRBB)</title>
+<script src="assets/tema.js"></script>
+<link rel="preload" href="assets/vendor/fontes/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/componentes.css">
+<link rel="stylesheet" href="assets/ajuda.css">
+<link rel="stylesheet" href="paginas/alm.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="topo" aria-label="Principal">
+    <a class="marca" href="index.html" aria-label="Inteligência Financeira, página inicial"><span class="marca-sinal" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M2 15l5-5 4 3 7-8" stroke="#00AE9D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="5" r="1.8" fill="#C9D200"/></svg></span><span class="marca-nome">Inteligência Financeira</span></a>
+    <div class="topo-links"><a href="investimentos.html">Simulador de Investimentos</a><a href="index.html#consultoria">Consultoria Financeira</a><a href="index.html#gestao" aria-current="page">Gestão da Cooperativa</a></div>
+  </nav>
+
+  <header>
+    <div>
+      <p class="trilha"><a href="index.html">Início</a> / <a href="index.html#gestao">Gestão da Cooperativa</a></p>
+      <h1>ALM e Risco de Juros (IRRBB)</h1>
+      <p>Entenda o ΔEVE e o ΔNII, monte o mapa de gaps do balanço da cooperativa, aplique os seis choques da Circular BCB 3.876 e projete o efeito de novas operações antes de fazê-las.</p>
+    </div>
+    <div class="head-right">
+      <button class="theme-toggle" id="btnTema" type="button" title="Alternar tema claro/escuro" aria-label="Alternar tema">🌙</button>
+    </div>
+  </header>
+
+  <nav class="steps" role="tablist">
+    <button class="step-btn active" data-step="1" role="tab"><span class="n">01</span>Conceitos</button>
+    <button class="step-btn" data-step="2" role="tab"><span class="n">02</span>Balanço de hoje</button>
+    <button class="step-btn" data-step="3" role="tab"><span class="n">03</span>Projeção</button>
+  </nav>
+
+  <div class="err-banner" id="errBanner"></div>
+
+  <!-- ========================= ETAPA 1 ========================= -->
+  <div class="step-panel active" id="step-1">
+
+    <section class="panel">
+      <h2>Os dois deltas</h2>
+      <p class="sub">IRRBB é o risco de a variação dos juros afetar a carteira bancária: crédito, captação e títulos levados até o vencimento. Ele nasce do descasamento: o ativo reprecifica num prazo e o passivo em outro.</p>
+      <div class="dois">
+        <div class="caixa">
+          <h3>ΔEVE: o valor do balanço</h3>
+          <p>Traz a valor presente todos os fluxos da carteira, com a curva de hoje e com a curva chocada. <strong>ΔEVE = EVE base − EVE chocado</strong>; positivo é perda. Olha a vida toda da carteira e pesa mais nos prazos longos.</p>
+        </div>
+        <div class="caixa">
+          <h3>ΔNII: a margem dos próximos 12 meses</h3>
+          <p>Compara a margem de intermediação de um ano no cenário base e no chocado, com o balanço constante. <strong>ΔNII = NII base − NII chocado</strong>. Pesa onde muita coisa reprecifica em até 1 ano, como a captação pós-fixada.</p>
+        </div>
+      </div>
+      <p class="nota">Um balanço <strong>passivo-sensível</strong> (capta curto e pós, empresta longo e pré) perde margem e valor quando os juros sobem. Um <strong>ativo-sensível</strong> perde margem quando os juros caem. Por isso a Tabela IRRBB1 mostra os dois.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Os seis cenários de choque</h2>
+      <p class="sub">Circular BCB 3.876/2018, art. 11 e Anexo I (redação da Resolução BCB 592/2026). Juros em reais, prefixados e pós-fixados: paralelo 400 pb, curto 500 pb, longo 300 pb. O ΔEVE oficial é o pior dos seis; o ΔNII usa só os dois paralelos.</p>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Cenário</th><th class="n">3 meses</th><th class="n">1 ano</th><th class="n">5 anos</th><th class="n">10 anos</th><th>Que mundo representa</th><th>Quem perde</th></tr></thead>
+          <tbody id="tbChoques"></tbody>
+        </table>
+      </div>
+      <p class="nota">Valores em pontos-base sobre a taxa de cada prazo (100 pb = 1 ponto percentual). Os paralelos testam o nível da curva; os curtos, a ponta curta; steepener e flattener, a inclinação. Fórmulas: curto(t) = 500·e<sup>−t/4</sup>; longo(t) = 300·(1 − e<sup>−t/4</sup>); steepener = −0,65·|curto| + 0,9·|longo|; flattener = +0,8·|curto| − 0,6·|longo|.</p>
+    </section>
+
+    <section class="panel">
+      <h2>ALM: onde o risco de juros vira decisão</h2>
+      <p class="sub">ALM é a gestão conjunta dos dois lados do balanço para manter margem, liquidez e capital dentro do apetite de risco. O ALM decide prazo, indexador e preço; o ΔNII e o ΔEVE medem o efeito dessas decisões.</p>
+      <ol class="ciclo">
+        <li><strong>Balanço</strong><span>Crédito, aplicações, captação e depósitos, cada um com prazo e indexador.</span></li>
+        <li><strong>Mapa de prazos</strong><span>Fluxos por data de reapreçamento (juros) e de caixa (liquidez).</span></li>
+        <li><strong>Métricas</strong><span>ΔNII, ΔEVE e gaps de liquidez.</span></li>
+        <li><strong>Limites e comitê</strong><span>Comparação com os limites da RAS; o comitê de ativos e passivos decide.</span></li>
+        <li><strong>Ação</strong><span>Preço por prazo, alongar captação, mudar indexador, hedge. O balanço muda e o ciclo recomeça.</span></li>
+      </ol>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Decisão (balanço com crédito pré longo e captação pós curta)</th><th>O que acontece com o gap</th><th>Risco em ΔNII</th><th>Risco em ΔEVE</th></tr></thead>
+          <tbody>
+            <tr><td>Alongar a captação (RDC ou LCA de 30 dias para 2 anos, prefixada)</td><td>Tira passivo do curtíssimo prazo e o aproxima do prazo do crédito</td><td>Cai</td><td>Cai</td></tr>
+            <tr><td>Financiar crédito prefixado longo com captação % CDI</td><td>Abre gap negativo no curto prazo</td><td>Sobe na alta</td><td>Sobe na alta</td></tr>
+            <tr><td>Conceder crédito pós-fixado ou com repactuação (CDI + spread)</td><td>O ativo reprecifica junto com o passivo</td><td>Cai</td><td>Cai</td></tr>
+            <tr><td>Deixar sobras na centralização financeira (% CDI, liquidez diária)</td><td>Ativo curto e pós: protege na alta, expõe na queda</td><td>Muda de sinal</td><td>Pouco efeito</td></tr>
+            <tr><td>Hedge com DI futuro ou swap pré × DI</td><td>Converte a posição sem mexer no cooperado</td><td>Cai</td><td>Cai</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dois">
+        <div class="caixa">
+          <h3>As duas contas</h3>
+          <p><strong>Gap de reapreçamento → ΔNII:</strong> ΔR · Σ fluxo(t) · (t − 1), só para o que reprecifica em até 1 ano (art. 23, § 4º).</p>
+          <p><strong>Gap de duration → ΔEVE:</strong> DGAP = D<sub>ativo</sub> − (Passivo ÷ Ativo) · D<sub>passivo</sub>; ΔEVE ≈ DGAP · Ativo · Δr ÷ (1 + r).</p>
+        </div>
+        <div class="caixa">
+          <h3>Onde a norma amarra</h3>
+          <p>Limites de IRRBB em EVE e em NII, alinhados à RAS (art. 31). No S1 a S3 o capital para IRRBB considera ΔEVE e ΔNII (art. 5º); no S4, no mínimo 100% do ΔNII padronizado (art. 5º-A). ΔEVE acima de 15% do Nível I marca exposição elevada no S1 e S2 (art. 44).</p>
+        </div>
+      </div>
+    </section>
+
+    <details class="panel mercado" id="mercado">
+      <summary><span class="sum-titulo">Como o mercado está: IRRBB1 publicado pelas instituições</span> <span class="sum-dica">(abrir)</span></summary>
+      <p class="sub">A API do tema 11 do Pilar 3 não é um banco de dados central: cada instituição publica a sua, e o catálogo do Banco Central lista os endereços. Pior perda de cada uma em % do Nível I. <span id="mercadoFonte"></span></p>
+      <div class="legend"><span class="lg-eve">ΔEVE máx. / Nível I</span><span class="lg-nii">ΔNII máx. / Nível I</span><span class="lg-ref">15% (art. 44)</span></div>
+      <div class="barras" id="mercadoLista"></div>
+    </details>
+
+    <div class="nav-row"><button class="primary" type="button" data-goto="2">Montar o balanço de hoje →</button></div>
+  </div>
+
+  <!-- ========================= ETAPA 2 ========================= -->
+  <div class="step-panel" id="step-2">
+
+    <section class="panel">
+      <h2>Premissas</h2>
+      <p class="sub">Nada é enviado nem guardado: tudo roda no seu navegador e some ao fechar a página. Para guardar, use "Copiar tabela" e cole de volta depois.</p>
+      <div class="grid">
+        <div class="field">
+          <label for="taxaBase">Taxa base</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="taxaBase" value="13,75"><span class="suffix">% a.a.</span></div>
+          <div class="hint" id="taxaBaseHint">Meta Selic de referência.</div>
+        </div>
+        <div class="field">
+          <label for="nivel1">Nível I</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="nivel1" placeholder="R$ 0,00"></div>
+          <div class="hint">Do DLO da cooperativa. Opcional: sem ele, os percentuais do capital ficam em branco.</div>
+        </div>
+        <div class="field">
+          <label for="escala">Escala do choque</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="escala" value="100"><span class="suffix">%</span></div>
+          <div class="hint">100% = choque oficial (±400 pb no paralelo).</div>
+        </div>
+        <div class="field">
+          <label for="selicAlvo">Seu cenário: Selic daqui a 12 meses</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="selicAlvo" placeholder="ex.: 12,25"><span class="suffix">% a.a.</span></div>
+          <div class="hint">Opcional. Vira um choque paralelo de (Selic esperada − taxa base).</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Balanço de hoje</h2>
+      <p class="sub">Uma linha por produto, como no relatório gerencial de ativos e passivos. Saldo em reais: completo (1.130.000.000,00) ou abreviado (1,13 bi, 403 mi, 11,8 mil).</p>
+      <div class="table-scroll">
+        <table class="tab-linhas">
+          <thead><tr><th>Lado</th><th>Indexador</th><th>Produto</th><th>Saldo</th><th>Taxa (% a.a.)</th><th>Prazo médio (dias)</th><th>Fluxo (se pré)</th><th><span class="sr">Remover</span></th></tr></thead>
+          <tbody id="linhasBase"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="baseVazia">Nenhuma linha ainda. Adicione linhas, cole do Excel ou carregue o exemplo fictício.</p>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnAddAtivo">+ Linha de ativo</button>
+        <button class="ghost" type="button" id="btnAddPassivo">+ Linha de passivo</button>
+        <button class="ghost" type="button" id="btnExemplo">Carregar exemplo fictício</button>
+        <button class="ghost" type="button" id="btnCopiar">Copiar tabela</button>
+        <button class="ghost" type="button" id="btnLimpar">Limpar</button>
+      </div>
+      <details class="colar">
+        <summary>Colar do Excel</summary>
+        <label for="colarTexto">Cole linhas com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo (separadas por tabulação ou ponto e vírgula). A tabela atual é substituída.</label>
+        <textarea id="colarTexto" rows="5" spellcheck="false"></textarea>
+        <div class="acoes"><button class="ghost" type="button" id="btnColar">Usar estas linhas</button><span class="hint" id="colarMsg"></span></div>
+      </details>
+      <p class="nota">Pós-fixado (CDI) reprecifica no próximo dia útil, seja qual for o prazo. No prefixado, "Amortiza até o prazo" espalha o saldo em parcelas mensais (crédito, repasse); "Vence no prazo" põe tudo no vencimento (RDC, LCA).</p>
+    </section>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">Ativo total</div><div class="v" id="kAtivo">—</div></div>
+      <div class="kpi"><div class="k">Passivo total</div><div class="v" id="kPassivo">—</div></div>
+      <div class="kpi"><div class="k">Gap pós-fixado (reprecifica em 1 dia)</div><div class="v" id="kGapPos">—</div></div>
+      <div class="kpi"><div class="k">Margem financeira de 12 meses</div><div class="v" id="kMargem">—</div></div>
+    </div>
+
+    <section class="panel">
+      <h2>Mapa de gaps de reapreçamento</h2>
+      <p class="sub">Ativo menos passivo que reprecifica em cada faixa. Gap negativo no curto prazo: o custo da captação muda antes da receita do crédito.</p>
+      <div class="graf" id="grafGaps"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Faixa</th><th class="n">Ativo</th><th class="n">Passivo</th><th class="n">Gap</th><th class="n">Gap acumulado</th></tr></thead>
+          <tbody id="tbGaps"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Resultado dos choques</h2>
+      <p class="sub">Positivo = perda. Barra escura: ΔEVE; barra verde: ΔNII.</p>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Pior ΔEVE (perda de valor)</div><div class="v" id="resEve">—</div><div class="s" id="resEveTxt"></div></div>
+        <div class="kpi"><div class="k">Pior ΔNII em 12 meses (perda de margem)</div><div class="v" id="resNii">—</div><div class="s" id="resNiiTxt"></div></div>
+      </div>
+      <div class="graf" id="grafCenarios"></div>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Cenário</th><th class="n">ΔEVE</th><th class="n">ΔNII 12 meses</th><th class="n">ΔEVE / Nível I</th><th class="n">ΔNII / margem</th></tr></thead>
+          <tbody id="tbCenarios"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="explain">
+      <p><strong>Método.</strong> Curva plana na taxa base, desconto contínuo, fluxos com juros pela taxa de cada linha. O ΔNII segue o art. 23, § 4º, da Circular 3.876, só com o que reprecifica em até 1 ano. No número regulatório o ganho vira zero; aqui aparece negativo. Não modela pré-pagamento, resgate antecipado nem prazo comportamental de depósitos: serve para gestão e projeção, não para o reporte.</p>
+    </div>
+
+    <div class="nav-row"><button class="ghost" type="button" data-goto="1">← Conceitos</button><button class="primary" type="button" data-goto="3">Projetar operações →</button></div>
+  </div>
+
+  <!-- ========================= ETAPA 3 ========================= -->
+  <div class="step-panel" id="step-3">
+
+    <section class="panel">
+      <h2>Operações planejadas</h2>
+      <p class="sub">Lance o que ainda não aconteceu (crédito novo, captação a prazo, troca de RDC por LCA prefixada) e compare com o balanço de hoje. Desmarque "Usar" para testar uma operação de cada vez.</p>
+      <div class="table-scroll">
+        <table class="tab-linhas">
+          <thead><tr><th>Usar</th><th>Lado</th><th>Indexador</th><th>Descrição</th><th>Saldo</th><th>Taxa (% a.a.)</th><th>Prazo médio (dias)</th><th>Fluxo (se pré)</th><th><span class="sr">Remover</span></th></tr></thead>
+          <tbody id="linhasOps"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="opsVazia">Nenhuma operação planejada.</p>
+      <div class="acoes">
+        <button class="ghost" type="button" id="btnOpAtivo">+ Operação de ativo</button>
+        <button class="ghost" type="button" id="btnOpPassivo">+ Operação de passivo</button>
+      </div>
+      <label class="inline-check" for="fecharBalanco"><input type="checkbox" id="fecharBalanco" checked> Fechar o balanço automaticamente</label>
+      <div class="grid">
+        <div class="field">
+          <label for="taxaFunding">Funding da diferença: RDC pós a</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="taxaFunding" value="14,75"><span class="suffix">% a.a.</span></div>
+        </div>
+        <div class="field">
+          <label for="taxaAplicacao">Sobra aplicada na central a</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="taxaAplicacao" value="13,65"><span class="suffix">% a.a.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Hoje × com as operações</h2>
+      <p class="sub">Verde melhora, vermelho piora. Usa a taxa base, a escala, o Nível I e o seu cenário da etapa 2.</p>
+      <div class="table-scroll">
+        <table class="tabela">
+          <thead><tr><th>Indicador</th><th class="n">Hoje</th><th class="n">Com as operações</th><th class="n">Diferença</th></tr></thead>
+          <tbody id="tbComparacao"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Gap por faixa: hoje × com as operações</h2>
+      <div class="legend"><span class="lg-hoje">Hoje</span><span class="lg-proj">Com as operações</span></div>
+      <div class="graf" id="grafGapsComp"></div>
+    </section>
+
+    <div class="nav-row"><button class="ghost" type="button" data-goto="2">← Balanço de hoje</button></div>
+  </div>
+
+  <footer>
+    <p>1 - Ferramenta educativa de gestão. Não coletamos, não armazenamos e não transmitimos dados; o processamento é feito no seu navegador e os números somem ao fechar a página.</p>
+    <p>2 - Premissas: choques padronizados da Circular BCB 3.876/2018 (Anexo I com redação da Resolução BCB 592/2026) para juros em reais; curva plana na taxa base com desconto contínuo; prazo em dias corridos; pós-fixado reprecifica no próximo dia útil; prefixado vence no prazo ou amortiza em parcelas mensais iguais; ΔNII pelo art. 23, § 4º, com horizonte de 12 meses e balanço constante; sem opcionalidades, pré-pagamento, resgate antecipado ou prazo comportamental de depósitos.</p>
+    <p>3 - Os resultados dependem das premissas informadas e não substituem o cálculo regulatório da instituição nem constituem recomendação.</p>
+  </footer>
+</div>
+
+<script src="assets/formato.js"></script>
+<script src="dados/referencias-mercado.js"></script>
+<script src="dados/irrbb-mercado.js"></script>
+<script src="engine/alm.js"></script>
+
+<script src="paginas/alm.js"></script>
+<script src="assets/ajuda.js"></script>
+<script src="paginas/alm-ajuda.js"></script>
+<script src="assets/offline.js"></script>
+</body>
+</html>
