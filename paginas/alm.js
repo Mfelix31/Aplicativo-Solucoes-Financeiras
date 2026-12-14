@@ -184,6 +184,16 @@ function carregarBase(arquivo){
   leitor.readAsText(arquivo);
 }
 
+/* ---------- balanço base que vem com o app (dados/alm-balanco-base.js) ---------- */
+function usarBasePadrao(){
+  const B = window.AlmBalancoBase;
+  if(!B || !Array.isArray(B.linhas)) return false;
+  base.splice(0, base.length, ...B.linhas.map(l => novaLinha(l.lado, {indexador: l.indexador, produto: l.produto, saldo: brl(l.saldo), taxa: textoTaxa(l.taxa), prazo: String(l.prazo), fluxo: l.fluxo})));
+  if(B.dataBase) $('dataBase').value = B.dataBase;
+  $('baseFonte').textContent = 'A página abre com o balanço base: ' + B.fonte + '.';
+  return true;
+}
+
 /* ---------- parâmetros ---------- */
 function params(){
   const alvo = $('selicAlvo').value.trim();
@@ -404,6 +414,7 @@ $('btnAddAtivo').addEventListener('click', () => { base.push(novaLinha('ativo'))
 $('btnAddPassivo').addEventListener('click', () => { base.push(novaLinha('passivo')); desenharBase(); recalcular(); });
 $('btnExemplo').addEventListener('click', () => { base.splice(0, base.length, ...EXEMPLO.map(deLista)); desenharBase(); recalcular(); });
 $('btnLimpar').addEventListener('click', () => { base.splice(0, base.length); desenharBase(); recalcular(); });
+$('btnBasePadrao').addEventListener('click', () => { if(usarBasePadrao()){ desenharBase(); recalcular(); } });
 $('btnCopiar').addEventListener('click', copiarTabela);
 $('btnColar').addEventListener('click', colar);
 $('btnOpAtivo').addEventListener('click', () => { operacoes.push(novaLinha('ativo', {usar: true})); desenharOps(); recalcular(); });
@@ -430,6 +441,7 @@ if(ref && ref.metaSelic){
 desenharChoques();
 desenharMercado();
 desenharHistorico();
+$('btnBasePadrao').classList.toggle('hidden', !usarBasePadrao());
 desenharBase();
 desenharOps();
 recalcular();

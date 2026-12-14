@@ -162,6 +162,20 @@ test('ALM: exemplo, choques e projeção de + R$ 5 mi aparecem em R$ sem NaN', a
   expect(erros).toEqual([]);
 });
 
+test('ALM: a página abre com o balanço base de out/2026 já calculado', async ({ page }) => {
+  const erros = await abrir(page, 'alm.html');
+  await expect(page.locator('#linhasBase tr')).toHaveCount(17);
+  await expect(page.locator('#dataBase')).toHaveValue('2026-10');
+  await expect(page.locator('#resumoData')).toContainText('out/2026');
+  await expect(page.locator('#rNii')).toHaveText(/^R\$\s?138\.642\.430,21$/);   // conferido em tests/alm.test.js
+  await expect(page.locator('#kAtivo')).toHaveText(/^R\$\s?6\.469\.500\.000,00$/);
+  await page.click('#btnExemplo');
+  await expect(page.locator('#linhasBase tr')).toHaveCount(7);
+  await page.click('#btnBasePadrao');
+  await expect(page.locator('#linhasBase tr')).toHaveCount(17);
+  expect(erros).toEqual([]);
+});
+
 test('ALM: balanço base salvo em arquivo volta igual ao carregar (dados fictícios)', async ({ page }) => {
   const erros = await abrir(page, 'alm.html');
   await page.click('#btnExemplo');
@@ -193,6 +207,7 @@ test('ALM: histórico mês a mês fica neste navegador, sobrevive ao recarregar 
   const erros = await abrir(page, 'alm.html');
   await expect(page.locator('#histVazio')).toBeVisible();
   await page.click('#btnExemplo');
+  await page.fill('#dataBase', '');                                         // a página abre com 2026-10
   await page.click('#btnGuardarMes');
   await expect(page.locator('#histMsg')).toContainText('data-base');      // sem data-base, não guarda
   await page.fill('#dataBase', '2026-10');

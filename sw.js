@@ -7,14 +7,14 @@
  * A lista ARQUIVOS é conferida por tests/offline.test.js (todo arquivo que as páginas usam precisa estar nela).
  */
 'use strict';
-const CACHE = 'inteligencia-financeira-v4';
+const CACHE = 'inteligencia-financeira-v5';
 const PRAZO_REDE_MS = 4000;   // com rede lenta, depois disso usa a cópia guardada
 const ARQUIVOS = [
   './', 'index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html', 'alm.html',
   'assets/base.css', 'assets/componentes.css', 'assets/ajuda.css', 'assets/relatorio.css', 'assets/vendor/fontes/source-serif-4.woff2',
   'assets/tema.js', 'assets/offline.js', 'assets/formato.js', 'assets/grafico.js', 'assets/bcb.js', 'assets/ajuda.js',
   'assets/vendor/pdfjs/pdf.min.mjs', 'assets/vendor/pdfjs/pdf.worker.min.mjs',
-  'dados/referencias-mercado.js', 'dados/itcmd-uf.js', 'dados/tabuas-br-ems.js', 'dados/ibovespa.json', 'dados/irrbb-mercado.js',
+  'dados/referencias-mercado.js', 'dados/itcmd-uf.js', 'dados/tabuas-br-ems.js', 'dados/ibovespa.json', 'dados/irrbb-mercado.js', 'dados/alm-balanco-base.js',
   'engine/investimentos.js', 'engine/planejamento.js', 'engine/aquisicao.js', 'engine/propostas.js', 'engine/sucessao.js', 'engine/alm.js',
   'paginas/index.css', 'paginas/index.js', 'paginas/index-ajuda.js',
   'paginas/investimentos.css', 'paginas/investimentos.js', 'paginas/investimentos-ajuda.js',
