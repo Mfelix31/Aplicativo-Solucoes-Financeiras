@@ -1,0 +1,203 @@
+/*
+ * Motor de cálculo — Gestão de Ativos e Passivos (ALM) e risco de juros da carteira bancária (IRRBB)
+ * --------------------------------------------------------------
+ * Funções puras, sem acesso ao DOM. Funcionam no navegador
+ * (window.AlmEngine) e no Node (require), para testes. Usado por alm.html.
+ *
+ * CONVENÇÕES (Circular BCB 3.876/2018, texto consolidado até a Resolução BCB 592/2026)
+ * - Choques padronizados (art. 11, § 2º-B, e Anexo I) para juros em reais, prefixados e pós-fixados:
+ *   paralelo 400 pb, curto 500 pb, longo 300 pb.
+ *       curto(t) = R_curto · e^(−t/4)      longo(t) = R_longo · (1 − e^(−t/4))
+ *       1 paralelo de alta  = +R_paralelo          2 paralelo de baixa = −R_paralelo
+ *       3 curto de alta     = +curto(t)            4 curto de baixa    = −curto(t)
+ *       5 steepener         = −0,65·|curto(t)| + 0,9·|longo(t)|
+ *       6 flattener         = +0,8·|curto(t)| − 0,6·|longo(t)|
+ * - Sinal (art. 3º, IV e V): ΔEVE = EVE base − EVE chocado e ΔNII = NII base − NII chocado.
+ *   Positivo = perda. O número regulatório zera os ganhos (max(0, ·)); aqui eles aparecem negativos.
+ * - ΔEVE simplificado: curva plana na taxa base (desconto contínuo, r = ln(1 + taxa)), fluxo de cada linha
+ *   com os juros pela própria taxa, descontado na data em que reprecifica.
+ * - ΔNII (art. 23, § 4º): ΔR · Σ fluxo(t) · (t − 1), só com o principal que reprecifica em até 1 ano,
+ *   nos cenários paralelos (e no cenário próprio, também paralelo).
+ * - Reapreçamento: pós-fixado (CDI) no próximo dia útil (t = 1/252), seja qual for o prazo.
+ *   Prefixado "vence": tudo no prazo informado. Prefixado "amortiza": parcelas mensais iguais até o prazo.
+ *   Prazo em dias corridos (t = dias ÷ 365). Prefixado com prazo 0 é tratado como 1 dia útil.
+ * - Sem pré-pagamento, resgate antecipado, opcionalidades nem prazo comportamental de depósitos.
+ *   Serve para gestão e projeção, não para o reporte regulatório.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.AlmEngine = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /** Anexo I da Circular 3.876 (redação da Resolução BCB 592, de 30/09/2026), juros em reais, em pontos-base */
+  const CHOQUES_BRL = { paralelo: 400, curto: 500, longo: 300, fonte: 'Circular BCB 3.876/2018, Anexo I (Res. BCB 592/2026)' };
+  const UM_DIA_UTIL = 1 / 252;
+
+  const curto = t => CHOQUES_BRL.curto * Math.exp(-t / 4);
+  const longo = t => CHOQUES_BRL.longo * (1 - Math.exp(-t / 4));
+
+  /** os seis cenários do art. 11, na ordem da Tabela IRRBB1; f(t) devolve o choque em pontos-base */
+  const CENARIOS = [
+    { chave: 'paralelo_alta', nome: 'Paralelo de alta', paralelo: true, f: () => CHOQUES_BRL.paralelo },
+    { chave: 'paralelo_baixa', nome: 'Paralelo de baixa', paralelo: true, f: () => -CHOQUES_BRL.paralelo },
+    { chave: 'curto_alta', nome: 'Curto de alta', paralelo: false, f: t => curto(t) },
+    { chave: 'curto_baixa', nome: 'Curto de baixa', paralelo: false, f: t => -curto(t) },
+    { chave: 'steepener', nome: 'Steepener', paralelo: false, f: t => -0.65 * Math.abs(curto(t)) + 0.9 * Math.abs(longo(t)) },
+    { chave: 'flattener', nome: 'Flattener', paralelo: false, f: t => 0.8 * Math.abs(curto(t)) - 0.6 * Math.abs(longo(t)) }
+  ];
+
+  /** choque (pb) do cenário no prazo t (anos) */
+  function choque(chave, t) {
+    const c = CENARIOS.find(x => x.chave === chave);
+    if (!c) throw new Error('cenário desconhecido: ' + chave);
+    return c.f(t);
+  }
+
+  /** faixas do mapa de gaps (anos) */
+  const FAIXAS = [
+    [0, 1 / 12, 'Até 1 mês'], [1 / 12, 0.25, '1 a 3 meses'], [0.25, 0.5, '3 a 6 meses'], [0.5, 1, '6 a 12 meses'],
+    [1, 2, '1 a 2 anos'], [2, 3, '2 a 3 anos'], [3, 5, '3 a 5 anos'], [5, 10, '5 a 10 anos'], [10, Infinity, 'Acima de 10 anos']
+  ];
+
+  /** número em texto brasileiro ("14,45", "1.234,5" ou "14.45") → número; vazio → 0; inválido → NaN */
+  function lerNumero(texto) {
+    let s = String(texto == null ? '' : texto).trim();
+    if (s === '') return 0;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  /**
+   * valor em reais digitado de qualquer jeito → número.
+   * Aceita "R$ 1.130.000.000,00", "1130000000", "1,13 bi", "403 mi", "11,8 mil". Vazio → 0; inválido → NaN.
+   * Sem vírgula, o ponto é separador de milhar ("1.130" = 1130).
+   */
+  function lerValor(texto) {
+    let s = String(texto == null ? '' : texto).toLowerCase().replace(/r\$|\s| /g, '');
+    if (s === '') return 0;
+    let mult = 1;
+    if (s.endsWith('mil')) { mult = 1e3; s = s.slice(0, -3); }
+    else if (s.endsWith('bi')) { mult = 1e9; s = s.slice(0, -2); }
+    else if (s.endsWith('mi')) { mult = 1e6; s = s.slice(0, -2); }
+    s = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/\./g, '');
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
+    return Number(s) * mult;
+  }
+
+  /**
+   * fluxos de reapreçamento de uma linha do balanço.
+   * linha: { lado: 'ativo'|'passivo', indexador: 'pre'|'pos', saldo (R$), taxa (% a.a.), prazo (dias), fluxo: 'amortiza'|'vence' }
+   * devolve [{ t (anos), cf (principal + juros, com sinal), principal (com sinal) }]; ativo positivo, passivo negativo.
+   */
+  function fluxos(linha) {
+    const sinal = linha.lado === 'passivo' ? -1 : 1;
+    const saldo = Number(linha.saldo) || 0, taxa = (Number(linha.taxa) || 0) / 100, prazo = Number(linha.prazo) || 0;
+    if (saldo <= 0) return [];
+    if (linha.indexador === 'pos' || prazo <= 0) return [{ t: UM_DIA_UTIL, cf: sinal * saldo, principal: sinal * saldo }];
+    const T = prazo / 365;
+    if (linha.fluxo === 'vence') return [{ t: T, cf: sinal * saldo * Math.pow(1 + taxa, T), principal: sinal * saldo }];
+    const n = Math.max(1, Math.round(T * 12)), parcela = saldo / n, lista = [];
+    for (let i = 1; i <= n; i++) {
+      const t = T * i / n;
+      lista.push({ t, cf: sinal * parcela * Math.pow(1 + taxa, t), principal: sinal * parcela });
+    }
+    return lista;
+  }
+
+  /**
+   * ΔEVE e ΔNII (R$, positivo = perda) de cada cenário.
+   * params: { taxaBase (% a.a.), escala (1 = choque oficial), selicAlvo (% a.a. ou null) }
+   * Com selicAlvo, acrescenta o cenário próprio: choque paralelo de (selicAlvo − taxaBase).
+   */
+  function simular(linhas, params) {
+    const p = Object.assign({ taxaBase: 13.75, escala: 1, selicAlvo: null }, params);
+    const r = Math.log(1 + p.taxaBase / 100);
+    const todos = linhas.flatMap(fluxos);
+    const lista = CENARIOS.map(c => ({ chave: c.chave, nome: c.nome, paralelo: c.paralelo, f: t => c.f(t) * p.escala }));
+    if (p.selicAlvo != null && Number.isFinite(p.selicAlvo)) {
+      const d = (p.selicAlvo - p.taxaBase) * 100;
+      lista.push({ chave: 'proprio', nome: 'Seu cenário', paralelo: true, f: () => d });
+    }
+    return lista.map(c => {
+      let eve = 0, nii = null;
+      for (const { t, cf } of todos) {
+        const d = c.f(t) / 10000;
+        eve += cf * (Math.exp(-r * t) - Math.exp(-Math.max(r + d, 0) * t));
+      }
+      if (c.paralelo) {
+        nii = 0;
+        for (const { t, principal } of todos) if (t <= 1) nii += c.f(t) / 10000 * principal * (t - 1);
+      }
+      return { chave: c.chave, nome: c.nome, eve, nii };
+    });
+  }
+
+  /** mapa de gaps de reapreçamento (principal), por faixa, com o acumulado */
+  function gaps(linhas) {
+    const todos = linhas.flatMap(fluxos);
+    let acumulado = 0;
+    return FAIXAS.map(([de, ate, nome]) => {
+      let ativo = 0, passivo = 0;
+      for (const f of todos) if (f.t > de && f.t <= ate) { if (f.principal > 0) ativo += f.principal; else passivo -= f.principal; }
+      acumulado += ativo - passivo;
+      return { nome, ativo, passivo, gap: ativo - passivo, acumulado };
+    });
+  }
+
+  /** margem financeira de 12 meses no cenário base: Σ saldo × taxa dos ativos − Σ saldo × taxa dos passivos */
+  function margem(linhas) {
+    return linhas.reduce((m, l) => {
+      const v = (Number(l.saldo) || 0) * (Number(l.taxa) || 0) / 100;
+      return m + (l.lado === 'passivo' ? -v : v);
+    }, 0);
+  }
+
+  /** indicadores de um balanço */
+  function resumo(linhas, params) {
+    const s = simular(linhas, params), g = gaps(linhas);
+    let ativo = 0, passivo = 0, ativoPos = 0, passivoPos = 0;
+    for (const l of linhas) {
+      const v = Number(l.saldo) || 0;
+      if (l.lado === 'passivo') { passivo += v; if (l.indexador === 'pos') passivoPos += v; }
+      else { ativo += v; if (l.indexador === 'pos') ativoPos += v; }
+    }
+    const achar = k => s.find(x => x.chave === k);
+    const piorEve = s.reduce((a, b) => (b.eve > a.eve ? b : a));
+    const piorNii = s.filter(x => x.nii != null).reduce((a, b) => (b.nii > a.nii ? b : a));
+    return {
+      ativo, passivo, gapPos: ativoPos - passivoPos, gap12m: g[3].acumulado, margem: margem(linhas),
+      niiAlta: achar('paralelo_alta').nii, niiBaixa: achar('paralelo_baixa').nii,
+      niiProprio: achar('proprio') ? achar('proprio').nii : null,
+      piorEve: { chave: piorEve.chave, nome: piorEve.nome, valor: piorEve.eve },
+      piorNii: { chave: piorNii.chave, nome: piorNii.nome, valor: piorNii.nii },
+      cenarios: s, gaps: g
+    };
+  }
+
+  /**
+   * linhas que fecham o balanço das operações planejadas.
+   * Mais ativo que passivo → a diferença vira captação pós (funding); mais passivo → aplicação pós (sobra).
+   * opcoes: { fechar (bool), taxaFunding (% a.a.), taxaAplicacao (% a.a.) }
+   */
+  function fecharBalanco(operacoes, opcoes) {
+    const o = Object.assign({ fechar: true, taxaFunding: 14.75, taxaAplicacao: 13.65 }, opcoes);
+    if (!o.fechar) return [];
+    const liquido = operacoes.reduce((s, l) => s + (l.lado === 'passivo' ? -1 : 1) * (Number(l.saldo) || 0), 0);
+    if (Math.abs(liquido) < 0.005) return [];
+    return liquido > 0
+      ? [{ nome: 'Funding automático', lado: 'passivo', indexador: 'pos', saldo: liquido, taxa: o.taxaFunding, prazo: 0, fluxo: 'vence' }]
+      : [{ nome: 'Sobra aplicada', lado: 'ativo', indexador: 'pos', saldo: -liquido, taxa: o.taxaAplicacao, prazo: 0, fluxo: 'vence' }];
+  }
+
+  /** compara o balanço de hoje com o balanço acrescido das operações planejadas (e do fechamento) */
+  function projetar(base, operacoes, opcoes, params) {
+    const extras = operacoes.concat(fecharBalanco(operacoes, opcoes));
+    const projetado = base.concat(extras);
+    return { hoje: resumo(base, params), projetado: resumo(projetado, params), extras };
+  }
+
+  return { CHOQUES_BRL, CENARIOS, FAIXAS, UM_DIA_UTIL, choque, lerNumero, lerValor, fluxos, simular, gaps, margem, resumo, fecharBalanco, projetar };
+});
