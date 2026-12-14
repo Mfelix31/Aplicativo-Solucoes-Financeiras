@@ -66,6 +66,7 @@ O fechamento diário do Ibovespa é gravado pela automação no ramo `dados`, se
 - [ ] Testado nos temas claro e escuro e na largura de celular.
 - [ ] Textos indicam que é simulação e não recomendação.
 - [ ] Nenhum dado pessoal (nome, CPF, data de nascimento, contato) no código, nos testes ou nos exemplos.
+- [ ] Nada guardado no navegador além do tema e das dicas ocultas. Única exceção autorizada: o histórico mês a mês do módulo ALM (`alm-historico-v1` no localStorage), que guarda só o resumo dos números de cada data-base, nunca a tabela nem dados pessoais.
 - [ ] Arquivo novo usado por uma página incluído na lista do `sw.js` (o teste `offline.test.js` avisa).
 - [ ] Documentação atualizada quando a estrutura ou uma regra mudou.
 
