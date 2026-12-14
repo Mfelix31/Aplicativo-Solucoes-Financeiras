@@ -173,6 +173,26 @@ test('duration e DGAP: ativo de 1 ano contra passivo pós (fórmula fechada)', (
   assert.ok(Number.isNaN(A.duration([], {}).gap));
 });
 
+test('histórico: registro só com o resumo, data-base válida e mesma data-base substituída', () => {
+  const l = [linha('ativo', 'pre', 1000, 20, 730), linha('passivo', 'pos', 1000, 14, 10, 'vence')];
+  const r = A.resumo(l, { taxaBase: 13.75 });
+  const reg = A.registroHistorico('2026-10', r, { taxaBase: 13.75, nivel1: 500 });
+  assert.equal(reg.dataBase, '2026-10');
+  perto(reg.piorNii, Math.round(r.piorNii.valor * 100) / 100, 1e-9);
+  perto(reg.evePctNivel1, Math.round(r.piorEve.valor / 500 * 100 * 100) / 100, 1e-9);
+  assert.equal(reg.margem, 60);                         // 1.000 × (20% − 14%)
+  assert.ok(!('linhas' in reg), 'não guarda a tabela');
+  assert.equal(A.registroHistorico('2026-13', r, {}), null);
+  assert.equal(A.registroHistorico('', r, {}), null);
+  assert.equal(A.registroHistorico('2026-09', r, {}).evePctNivel1, null);   // sem Nível I
+  let h = A.mesclarHistorico([], reg);
+  h = A.mesclarHistorico(h, Object.assign({}, reg, { dataBase: '2026-09' }));
+  h = A.mesclarHistorico(h, Object.assign({}, reg, { margem: 99 }));
+  assert.deepEqual(h.map(x => x.dataBase), ['2026-09', '2026-10']);
+  assert.equal(h[1].margem, 99);
+  assert.deepEqual(A.mesclarHistorico(null, reg).length, 1);
+});
+
 test('sensibilidade a +1 p.p. e semáforo de limite (conta à mão)', () => {
   const s = A.sensibilidade1pp([linha('passivo', 'pos', 100, 14, 30)], { taxaBase: 13.75, escala: 3, selicAlvo: 10 });
   perto(s.nii, 0.01 * 100 * (1 - 1 / 252), 1e-9);   // ignora a escala e o seu cenário

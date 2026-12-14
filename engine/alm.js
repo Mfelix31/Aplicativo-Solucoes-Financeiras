@@ -276,8 +276,30 @@
     return { hoje: resumo(base, params), projetado: resumo(projetado, params), extras };
   }
 
+  /**
+   * registro do histórico mês a mês: só o resumo dos números de uma data-base ("aaaa-mm"), sem a tabela.
+   * r = resumo(...); params = { taxaBase, nivel1 }. Data-base inválida → null.
+   */
+  function registroHistorico(dataBase, r, params) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(dataBase || ''))) return null;
+    const p = Object.assign({ taxaBase: 13.75, nivel1: 0 }, params);
+    const num = v => (Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+    return {
+      dataBase, taxaBase: p.taxaBase, margem: num(r.margem), gap12m: num(r.gap12m),
+      piorNii: num(r.piorNii.valor), piorNiiNome: r.piorNii.nome, niiPctMargem: num(r.margem > 0 ? r.piorNii.valor / r.margem * 100 : NaN),
+      piorEve: num(r.piorEve.valor), piorEveNome: r.piorEve.nome, evePctNivel1: num(p.nivel1 > 0 ? r.piorEve.valor / p.nivel1 * 100 : NaN),
+      dgap: num(r.duration.gap), nii1pp: num(r.sensibilidade1pp.nii)
+    };
+  }
+
+  /** junta um registro ao histórico: substitui a mesma data-base e ordena do mais antigo ao mais novo */
+  function mesclarHistorico(lista, registro) {
+    const outros = (Array.isArray(lista) ? lista : []).filter(h => h && h.dataBase !== registro.dataBase);
+    return outros.concat([registro]).sort((a, b) => String(a.dataBase).localeCompare(String(b.dataBase)));
+  }
+
   return {
     CHOQUES_BRL, CENARIOS, FAIXAS, FAIXAS_LIQUIDEZ, INDEXADORES, UM_DIA_UTIL, choque, lerNumero, lerValor, parcelas, fluxos, simular, gaps,
-    liquidez, duration, sensibilidade1pp, semaforo, margem, resumo, fecharBalanco, projetar
+    liquidez, duration, sensibilidade1pp, semaforo, margem, resumo, fecharBalanco, projetar, registroHistorico, mesclarHistorico
   };
 });
