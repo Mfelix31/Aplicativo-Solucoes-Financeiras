@@ -9,7 +9,7 @@ const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
 const ler = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
-const PAGINAS = ['index', 'investimentos', 'planejamento', 'aquisicao', 'sucessao'];
+const PAGINAS = ['index', 'investimentos', 'planejamento', 'aquisicao', 'sucessao', 'alm'];
 
 /** roda paginas/<p>-ajuda.js e devolve a configuração passada a Ajuda.iniciar */
 function configDaPagina(p) {

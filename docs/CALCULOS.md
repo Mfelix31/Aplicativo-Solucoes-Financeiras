@@ -14,6 +14,7 @@ Número inválido nunca vira zero: a tela mostra "—" e, se o resultado de um m
 | Planejamento Financeiro | **360 dias** (12 meses de 30), capitalização mensal com taxa equivalente: i_m = (1 + i_a)^(1/12) − 1. | Projeção de longo prazo, decisão do usuário. |
 | Estratégia de Aquisição | **Mensal**, com taxa mensal equivalente. | Parcelas e renda são mensais. |
 | Planejamento Sucessório | **Anual** (falecimento ao fim do ano). | Horizonte de décadas, impostos e custos anuais. |
+| ALM e Risco de Juros | **Dias corridos / 365** para o prazo de cada linha; pós-fixado reprecifica em **1 dia útil (1/252)**. Desconto contínuo. | Prazo médio vem em dias nos relatórios gerenciais; a Circular 3.876 usa anos nos vértices. |
 
 Taxa real, em todos os módulos: (1 + nominal) ÷ (1 + inflação) − 1. Nunca a subtração simples.
 
@@ -83,6 +84,19 @@ Motor: `engine/sucessao.js` · testes: `tests/sucessao.test.js`.
 - **Recomendação em níveis** (sempre há uma solução): 1) protege e cabe no orçamento; 2) protege com pagamento à parte até o limite da renda (padrão 30%); 3) protege pedindo o menor valor de fora; 4) maior cobertura. Empate abaixo de 3% favorece o mais simples. A ferramenta diz claramente quando a holding não é necessária.
 - **Expectativa de vida:** Tábua Completa de Mortalidade do IBGE (2024). Três momentos: próximo ano, 10 anos e expectativa de vida.
 
+## ALM e Risco de Juros
+
+Motor `engine/alm.js`, testado em `tests/alm.test.js`. Segue a Circular BCB 3.876/2018 (texto consolidado, Anexo I com redação da Resolução BCB 592/2026), de forma simplificada para gestão e projeção.
+
+- **Choques (juros em reais, prefixados e pós-fixados):** paralelo 400 pb, curto 500 pb, longo 300 pb. curto(t) = 500·e^(−t/4); longo(t) = 300·(1 − e^(−t/4)). Cenários: paralelo de alta e de baixa (±400), curto de alta e de baixa (±curto), steepener (−0,65·|curto| + 0,9·|longo|) e flattener (+0,8·|curto| − 0,6·|longo|). "Escala do choque" multiplica os seis; o "seu cenário" é um choque paralelo de (Selic esperada − taxa base).
+- **Sinal:** ΔEVE = EVE base − EVE chocado e ΔNII = NII base − NII chocado (art. 3º). Positivo é perda. O número regulatório zera ganhos por moeda; aqui os ganhos aparecem negativos.
+- **Fluxos de cada linha:** pós-fixado reprecifica todo o saldo em 1 dia útil. Prefixado "vence no prazo": saldo × (1 + taxa)^t no prazo t = dias ÷ 365. Prefixado "amortiza até o prazo": n = arredondar(12·t) parcelas iguais, cada uma com os juros até a sua data. Prefixado com prazo 0 conta como 1 dia útil.
+- **ΔEVE:** curva plana na taxa base, r = ln(1 + taxa base); ΔEVE = Σ fluxo·(e^(−r·t) − e^(−max(r + choque, 0)·t)).
+- **ΔNII (art. 23, § 4º):** ΔR·Σ principal(t)·(t − 1), só para o principal que reprecifica em até 1 ano, nos cenários paralelos e no seu cenário.
+- **Gaps:** principal de ativo e de passivo por faixa (até 1 mês, 1–3 meses, 3–6, 6–12, 1–2 anos, 2–3, 3–5, 5–10, acima de 10), com o acumulado. Margem de 12 meses = Σ saldo × taxa dos ativos − Σ saldo × taxa dos passivos.
+- **Projeção:** as operações planejadas somam ao balanço de hoje. Com "fechar o balanço", a diferença entre ativo e passivo novos vira captação pós (funding, padrão 14,75% a.a.) ou aplicação pós na central (padrão 13,65% a.a.), ambas reprecificando em 1 dia útil.
+- **Fora do modelo:** opcionalidades, pré-pagamento, resgate antecipado, prazo comportamental de depósitos sem vencimento, agregação por moeda e curva de juros por vértice.
+
 ## Fontes de dados
 
 | Dado | Fonte | Série ou documento | Atualização |
@@ -97,6 +111,7 @@ Motor: `engine/sucessao.js` · testes: `tests/sucessao.test.js`.
 | Valores de referência | `dados/referencias-mercado.js` | Selic, CDI e IPCA com data | Manual, quando o simulador muda os padrões |
 | ITCMD | Leis estaduais (MT, MS, RO, PA) e itcmd.com.br (demais) | `dados/itcmd-uf.js`, com `revisadoEm` por estado | Revisão trimestral (issue automática) |
 | Tábuas de mortalidade | SUSEP | BR-EMSmt v.2021 e v.2026 | Quando a SUSEP publicar nova versão |
+| Tabela IRRBB1 das instituições | APIs Pilar 3 (tema 11) de cada instituição, listadas no catálogo DASFN do Banco Central | `dados/irrbb-mercado.js`, com a data da coleta | Manual (a IRRBB1 é anual) |
 | Expectativa de vida | IBGE | Tábua Completa de Mortalidade 2024 | Anual |
 
 Se uma consulta falha, a página mostra o valor de referência identificado com a data, ou um traço, e avisa com a causa (rede, sem resposta a tempo ou resposta inesperada). Nunca inventa um valor substituto. Toda consulta tem prazo de 8 segundos, e Meta Selic (0,5% a 50%), IPCA (−10% a 50%) e TR (0% a 2% a.m.) passam por uma faixa de plausibilidade.

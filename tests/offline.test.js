@@ -9,13 +9,13 @@ const RAIZ = path.join(__dirname, '..');
 const ler = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
 const sw = ler('sw.js');
 const lista = JSON.parse('[' + sw.slice(sw.indexOf('const ARQUIVOS = [') + 18, sw.indexOf('];', sw.indexOf('const ARQUIVOS'))).replace(/'/g, '"').replace(/,\s*$/, '') + ']');
-const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html'];
+const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html', 'alm.html'];
 
 test('sw.js: todo arquivo da lista existe', () => {
   for (const f of lista) if (f !== './') assert.ok(fs.existsSync(path.join(RAIZ, f)), 'não existe: ' + f);
 });
 
-test('sw.js: guarda as 5 páginas e todo script e estilo que elas carregam', () => {
+test('sw.js: guarda as 6 páginas e todo script e estilo que elas carregam', () => {
   const usados = new Set(PAGINAS);
   for (const p of PAGINAS) for (const m of ler(p).matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|woff2))"/g)) usados.add(m[1]);
   // carregados por código: pdf.js (Aquisição) e o arquivo do Ibovespa (início)

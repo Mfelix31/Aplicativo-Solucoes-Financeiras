@@ -15,6 +15,7 @@ Site estático (HTML, CSS e JavaScript puros), sem framework, sem etapa de build
 | Consultoria Financeira | `planejamento.html` | Quanto patrimônio é preciso para viver de renda, quanto guardar por mês e o que ajustar. |
 | Consultoria Financeira | `aquisicao.html` | Financiamento, consórcio ou à vista para comprar um bem, com o capital investido ajudando a pagar a parcela. |
 | Consultoria Financeira | `sucessao.html` | O caminho que protege a família e entrega mais na sucessão: previdência (VGBL e PGBL anual com dedução no IR), whole life, doação, holding ou offshore, nos 27 estados. |
+| Gestão da Cooperativa | `alm.html` | O risco de juros da carteira bancária (IRRBB): mapa de gaps, ΔEVE e ΔNII nos seis choques da Circular BCB 3.876 e projeção do efeito de novas operações no balanço. |
 
 Todas as páginas têm o guia **Como usar**, o botão **?** em cada campo e o tema claro ou escuro. Depois da primeira visita, o site **abre e calcula sem internet** (útil em reunião sem sinal); só as cotações do dia ficam como valor de referência.
 
@@ -34,7 +35,7 @@ Abrir o `index.html` direto do disco também funciona, mas o navegador pode bloq
 npm test                 # motores e estrutura: Node 18 ou mais novo, sem instalar nada
 npm install              # só para os testes de tela (instala o Playwright)
 npx playwright install chromium
-npm run test:tela        # abre as 5 páginas num navegador e confere o que aparece na tela
+npm run test:tela        # abre as 6 páginas num navegador e confere o que aparece na tela
 ```
 
 Os testes conferem os motores de cálculo (contra a planilha e as propostas reais do Sicoob), a leitura dos PDFs, a estrutura das páginas e os textos de ajuda. Os testes de tela abrem cada página sem internet e conferem que não há erro de JavaScript, NaN na tela, rolagem lateral no celular nem resultado liberado com campo vazio. Os dois rodam sozinhos no GitHub a cada envio (Actions → **Testes**).

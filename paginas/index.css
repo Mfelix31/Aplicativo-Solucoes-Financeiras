@@ -53,7 +53,7 @@ body{background:var(--bg); color:var(--ink); font-family:Arial, Helvetica, sans-
 .divisao{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:30px 30px 28px; box-shadow:var(--shadow); display:flex; flex-direction:column;}
 .divisao h2{font-family:var(--f-titulo); font-size:26px; font-weight:500; letter-spacing:-.01em; margin:0 0 10px;}
 .divisao-lead{margin:0 0 22px; color:var(--ink-muted); font-size:14.5px; max-width:52ch;}
-.divisao-sim, .divisao-cons{border-top:1px solid var(--latao);}
+.divisao-sim, .divisao-cons, .divisao-gest{border-top:1px solid var(--latao);}
 .divisao-sim .botao{align-self:flex-start; margin-top:auto;}
 
 .produtos{width:100%; border-collapse:collapse; font-size:13.5px; margin-bottom:18px;}

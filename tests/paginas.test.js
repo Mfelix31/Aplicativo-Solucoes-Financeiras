@@ -9,7 +9,7 @@ const vm = require('node:vm');
 
 const RAIZ = path.join(__dirname, '..');
 const ler = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
-const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html'];
+const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html', 'alm.html'];
 
 /** arquivos locais carregados pela página (scripts e folhas de estilo) */
 function recursosLocais(html) {

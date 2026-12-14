@@ -4,7 +4,7 @@
 // o teste simula a resposta do Banco Central. Rodar: npm run test:tela
 const { test, expect } = require('@playwright/test');
 
-const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html'];
+const PAGINAS = ['index.html', 'investimentos.html', 'planejamento.html', 'aquisicao.html', 'sucessao.html', 'alm.html'];
 
 /** bloqueia tudo que não é o próprio site e junta os erros de JavaScript da página */
 async function abrir(page, pagina, { rotas } = {}) {
@@ -129,7 +129,28 @@ test('Sucessão: arquivo de simulação malformado gera mensagem, nunca falha em
   await expect(page.locator('#arquivoMsg')).toContainText('data não informada');
 });
 
-test('modo offline: depois da 1ª visita, as 5 páginas abrem e calculam sem internet', async ({ context, page }) => {
+test('ALM: exemplo, choques e projeção de + R$ 5 mi aparecem em R$ sem NaN', async ({ page }) => {
+  const erros = await abrir(page, 'alm.html');
+  await page.click('.step-btn[data-step="2"]');
+  await page.click('#btnExemplo');
+  await expect(page.locator('#linhasBase tr')).toHaveCount(7);
+  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);   // conferido em tests/alm.test.js
+  await expect(page.locator('#tbCenarios tr')).toHaveCount(6);
+  await page.click('.step-btn[data-step="3"]');
+  await page.click('#btnOpAtivo');
+  const linha = page.locator('#linhasOps tr').first();
+  await linha.locator('[data-k="saldo"]').fill('5 mi');
+  await linha.locator('[data-k="saldo"]').blur();
+  await expect(linha.locator('[data-k="saldo"]')).toHaveValue(/^R\$\s?5\.000\.000,00$/);
+  await linha.locator('[data-k="taxa"]').fill('23,79');
+  await linha.locator('[data-k="prazo"]').fill('957');
+  await expect(page.locator('#tbComparacao')).toContainText('452.000,00');   // 5 mi × (23,79% − 14,75%)
+  const texto = await textoDaPagina(page);
+  expect(texto).not.toMatch(/\bNaN\b|Infinity|undefined/);
+  expect(erros).toEqual([]);
+});
+
+test('modo offline: depois da 1ª visita, as 6 páginas abrem e calculam sem internet', async ({ context, page }) => {
   const erros = await abrir(page, 'index.html');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();                       // a partir daqui o service worker controla a página

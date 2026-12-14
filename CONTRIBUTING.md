@@ -10,7 +10,7 @@ O `main` é o site no ar: tudo que entra nele é publicado pelo GitHub Pages.
    - Tipos: `modulo/` (funcionalidade nova), `ajuste/` (melhoria ou correção), `docs/` (só documentação), `dados/` (tabelas e referências).
    - Exemplos: `ajuste/ajuda-sucessao`, `modulo/simulacao-e-se`, `dados/itcmd-2027`.
 2. **Faça commits pequenos**, um assunto por commit, no formato `Área: o que mudou`, em português, no presente e sem ponto final.
-   - Áreas: `Simulador`, `Planejamento`, `Aquisição`, `Sucessão`, `Início`, `Plataforma` (o que é comum a todas as páginas), `Dados`, `Docs`, `Testes`.
+   - Áreas: `Simulador`, `Planejamento`, `Aquisição`, `Sucessão`, `ALM`, `Início`, `Plataforma` (o que é comum a todas as páginas), `Dados`, `Docs`, `Testes`.
    - Exemplos: `Aquisição: reajuste do consórcio a cada 12 parcelas` · `Plataforma: botão de ajuda em todas as páginas`.
    - Se precisar explicar o porquê, deixe uma linha em branco e escreva no corpo.
 3. **Rode `npm test`** antes de enviar (e `npm run test:tela` quando mexer em página). O GitHub roda de novo a cada envio; um X vermelho no commit significa teste quebrado.
