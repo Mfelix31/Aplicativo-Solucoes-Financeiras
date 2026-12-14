@@ -218,6 +218,21 @@ test('arquivo do balanço base: salvar e ler de volta dá o mesmo balanço; CSV 
   assert.ok(A.lerArquivoBalanco('{"formato":"alm-balanco","linhas":[{"lado":"ativo","saldo":-5}]}').erro);
 });
 
+test('balanço base (dados/alm-balanco-base.js): totais do relatório e resultado igual ao painel de referência', () => {
+  const B = require('../dados/alm-balanco-base.js');
+  assert.equal(B.dataBase, '2026-10');
+  assert.equal(B.linhas.length, 17);
+  const soma = lado => B.linhas.filter(l => l.lado === lado).reduce((s, l) => s + l.saldo, 0);
+  assert.equal(soma('ativo'), 6469500000);     // "TOTAL 6,47 bi" do relatório
+  assert.equal(soma('passivo'), 6534411800);   // "TOTAL 6,53 bi"
+  for (const l of B.linhas) assert.ok(A.INDEXADORES.includes(l.indexador) && ['amortiza', 'vence'].includes(l.fluxo));
+  // conferido com a implementação à parte do painel do Claude (mesmo método, código separado)
+  const r = A.resumo(B.linhas, { taxaBase: 13.75 });
+  perto(r.piorNii.valor, 138642430.21, 0.01);
+  perto(r.piorEve.valor, 298903463.59, 0.01);
+  assert.equal(r.piorNii.chave, 'paralelo_alta');
+});
+
 test('sensibilidade a +1 p.p. e semáforo de limite (conta à mão)', () => {
   const s = A.sensibilidade1pp([linha('passivo', 'pos', 100, 14, 30)], { taxaBase: 13.75, escala: 3, selicAlvo: 10 });
   perto(s.nii, 0.01 * 100 * (1 - 1 / 252), 1e-9);   // ignora a escala e o seu cenário
