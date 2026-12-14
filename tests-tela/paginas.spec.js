@@ -131,11 +131,23 @@ test('Sucessão: arquivo de simulação malformado gera mensagem, nunca falha em
 
 test('ALM: exemplo, choques e projeção de + R$ 5 mi aparecem em R$ sem NaN', async ({ page }) => {
   const erros = await abrir(page, 'alm.html');
-  await page.click('.step-btn[data-step="2"]');
   await page.click('#btnExemplo');
   await expect(page.locator('#linhasBase tr')).toHaveCount(7);
   await expect(page.locator('#resNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);   // conferido em tests/alm.test.js
+  await expect(page.locator('#rNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);     // o resumo do topo mostra o mesmo número
   await expect(page.locator('#tbCenarios tr')).toHaveCount(6);
+  await expect(page.locator('#tbCenarios')).toContainText('Perda de');
+  await page.fill('#dataBase', '2026-10');
+  await expect(page.locator('#resumoData')).toContainText('out/2026');
+  await page.fill('#limNii', '20');
+  await expect(page.locator('#rNiiTxt .semaforo')).toBeVisible();
+  await page.fill('#selicAlvo', '12,25');
+  await expect(page.locator('#tbCenarios tr')).toHaveCount(7);
+  await expect(page.locator('#resumoTexto')).toContainText('chegando aos poucos');
+  await expect(page.locator('#linhasBase select[data-k="indexador"]').first().locator('option[value="sv"]')).toHaveCount(1);
+  await page.click('.step-btn[data-step="2"]');
+  await expect(page.locator('#tbLiquidez tr')).toHaveCount(6);
+  await expect(page.locator('#grafLiquidez svg')).toBeVisible();
   await page.click('.step-btn[data-step="3"]');
   await page.click('#btnOpAtivo');
   const linha = page.locator('#linhasOps tr').first();
