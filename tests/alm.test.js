@@ -121,6 +121,65 @@ test('escala do choque e cenário próprio: escala 0,5 corta o paralelo pela met
   const cheio = A.simular(l, { taxaBase: 13.75, escala: 1 });
   const meio = A.simular(l, { taxaBase: 13.75, escala: 0.5 });
   perto(meio[0].nii, cheio[0].nii / 2, 1e-9);
-  const proprio = A.simular(l, { taxaBase: 13.75, selicAlvo: 11.75 }).find(c => c.chave === 'proprio');
-  perto(proprio.nii, meio[1].nii, 1e-9);   // −200 pb = metade do paralelo de baixa
+});
+
+test('seu cenário com Selic gradual: pós-fixado sente metade do choque instantâneo (conta à mão)', () => {
+  // passivo pós de R$ 1.000, Selic de 13,75% para 11,75% em linha reta: ΔNII = −d·fluxo·(1 − t²)/2
+  // d = −0,02, fluxo = −1.000, t = 1/252 → −10·(1 − 1/252²) (ganho de margem)
+  const l = [linha('passivo', 'pos', 1000, 14, 10)];
+  const s = A.simular(l, { taxaBase: 13.75, selicAlvo: 11.75 });
+  const proprio = s.find(c => c.chave === 'proprio');
+  perto(proprio.nii, -10 * (1 - 1 / (252 * 252)), 1e-9);
+  const instantaneo = A.simular(l, { taxaBase: 13.75, escala: 0.5 })[1].nii;   // −200 pb de uma vez
+  perto(proprio.nii / instantaneo, (1 + 1 / 252) / 2, 1e-9);                     // ≈ metade
+  // prefixado que vence em 6 meses: renova com +1 p.p. (metade do caminho até +200 pb) pelos 6 meses restantes
+  // ΔNII = d·fluxo·t·(t − 1) = 0,02 · 1.000 · 0,5 · (−0,5) = −5 (ganho)
+  const pre = A.simular([linha('ativo', 'pre', 1000, 12, 182.5, 'vence')], { taxaBase: 13.75, selicAlvo: 15.75 }).find(c => c.chave === 'proprio');
+  perto(pre.nii, -5, 1e-9);
+  // o pior ΔNII regulatório olha só os paralelos, não o seu cenário
+  assert.notEqual(A.resumo(l, { taxaBase: 13.75, selicAlvo: 30 }).piorNii.chave, 'proprio');
+});
+
+test('sem vencimento: parcelas mensais até o prazo comportamental, ignorando "vence" (conta à mão)', () => {
+  const sv = linha('passivo', 'sv', 1200, 0, 365, 'vence');
+  const f = A.fluxos(sv);
+  assert.equal(f.length, 12);
+  perto(f[0].principal, -100, 1e-9);
+  perto(f[11].t, 1, 1e-9);
+  const g = A.gaps([sv]);
+  perto(g[0].passivo, 100, 1e-9);        // 1ª parcela em t = 1/12: faixa "Até 1 mês"
+  perto(g[3].acumulado, -1200, 1e-9);
+  // sem pós-fixado, a margem do ano não muda no paralelo de alta só pelo prazo: ΔNII = 0,04·Σ(−100)·(tᵢ − 1)
+  const esperado = 0.04 * Array.from({ length: 12 }, (_, i) => -100 * ((i + 1) / 12 - 1)).reduce((a, b) => a + b, 0);
+  perto(A.simular([sv], { taxaBase: 13.75 })[0].nii, esperado, 1e-9);
+});
+
+test('liquidez: pós-fixado entra no vencimento do contrato e o acumulado soma as faixas', () => {
+  const L = A.liquidez([linha('passivo', 'pos', 500, 14.75, 9, 'vence'), linha('ativo', 'pre', 800, 20, 400, 'vence'), linha('ativo', 'pos', 300, 13, 100, 'vence')]);
+  assert.equal(L[0].saidas, 500);       // RDC de 9 dias
+  assert.equal(L[2].entradas, 300);     // pós de 100 dias, pelo vencimento (não 1 dia)
+  assert.equal(L[4].entradas, 800);     // 400 dias: "1 a 2 anos"
+  assert.equal(L[0].acumulado, -500);
+  assert.equal(L[L.length - 1].acumulado, 600);
+});
+
+test('duration e DGAP: ativo de 1 ano contra passivo pós (fórmula fechada)', () => {
+  // ativo pré de 100 vence em 1 ano à taxa base: VP = 100, D = 1. Passivo pós de 100: t = 1/252, VP = 100·e^(−r/252)
+  const r = Math.log(1.1375), vpP = 100 * Math.exp(-r / 252);
+  const d = A.duration([linha('ativo', 'pre', 100, 13.75, 365, 'vence'), linha('passivo', 'pos', 100, 14, 30)], { taxaBase: 13.75 });
+  perto(d.ativo, 1, 1e-9);
+  perto(d.passivo, 1 / 252, 1e-9);
+  perto(d.gap, 1 - (vpP / 100) * (1 / 252), 1e-9);
+  assert.ok(Number.isNaN(A.duration([], {}).gap));
+});
+
+test('sensibilidade a +1 p.p. e semáforo de limite (conta à mão)', () => {
+  const s = A.sensibilidade1pp([linha('passivo', 'pos', 100, 14, 30)], { taxaBase: 13.75, escala: 3, selicAlvo: 10 });
+  perto(s.nii, 0.01 * 100 * (1 - 1 / 252), 1e-9);   // ignora a escala e o seu cenário
+  assert.equal(A.semaforo(41.8, 20).nivel, 'acima');
+  assert.equal(A.semaforo(17, 20).nivel, 'atencao');  // 85% do limite
+  assert.equal(A.semaforo(10, 20).nivel, 'ok');
+  perto(A.semaforo(10, 20).uso, 50, 1e-9);
+  assert.equal(A.semaforo(10, null), null);
+  assert.equal(A.semaforo(NaN, 20), null);
 });
