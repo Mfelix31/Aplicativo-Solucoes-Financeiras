@@ -43,12 +43,12 @@ Ajuda.iniciar({
 
   campos: {
     taxaBase: 'A taxa de mercado de hoje: é o cenário-base sobre o qual se aplica o choque e com a qual se descontam os fluxos. O certo seria a curva pré inteira (DI futuro por prazo); aqui é uma taxa única. Vem preenchida com a Meta Selic de referência.\n\nMexe pouco no ΔEVE e não muda o ΔNII.',
-    nivel1: 'Capital Principal + Capital Complementar da cooperativa (cotas e reservas menos as deduções regulatórias), do Demonstrativo de Limites Operacionais (DLO). Aceita "850 mi" ou "R$ 850.000.000,00".\n\nServe de régua: ΔEVE acima de 15% do Nível I marca exposição elevada (art. 44).',
+    pr: 'Patrimônio de Referência da cooperativa no mês, da aba Limites do relatório de IRRBB ou do Demonstrativo de Limites Operacionais (DLO). Aceita "500 mi" ou "R$ 499.597.965,29". Ao carregar o relatório de IRRBB, vem preenchido.\n\nÉ a régua do Sicoob: ΔEVE e ΔNII são medidos em % do PR.',
     escala: 'Multiplica os seis choques oficiais. 100% = ±400 pb no paralelo. Use 25% ou 50% para cenários mais prováveis: com 50%, o paralelo vira ±200 pb.',
     selicAlvo: 'A Selic que você espera daqui a 12 meses, com a sua visão de juros ou a do Focus. Diferente dos choques regulatórios, que acontecem de uma vez, aqui a Selic anda aos poucos, em linha reta, até esse valor: o pós-fixado acompanha cada passo e o prefixado que renova no meio do ano trava a taxa do dia. Por isso o efeito na margem fica perto da metade de um choque instantâneo do mesmo tamanho. Aparece como "Seu cenário".',
     dataBase: 'O mês do relatório que alimentou a tabela. Aparece no resumo e na impressão. Não é guardado.',
-    limNii: 'O limite de ΔNII da política de IRRBB da cooperativa, em % da margem de 12 meses. A Circular 3.876 pede limites em NII e em EVE, alinhados à RAS (art. 31). O selo fica verde abaixo de 80% do limite, amarelo de 80% a 100% e vermelho acima.',
-    limEve: 'O limite de ΔEVE da política de IRRBB, em % do Nível I. Precisa do Nível I preenchido.',
+    limNii: 'Limite de ΔNII em % do PR. No Sicoob (modelo padronizado, S4 e S5), 14% do PR, com gatilho de alerta em 12% (limite − 2 p.p.). A Circular 3.876 pede limites em NII e em EVE, alinhados à RAS (art. 31). O selo fica verde abaixo do gatilho, amarelo do gatilho ao limite e vermelho acima.',
+    limEve: 'Limite de ΔEVE em % do PR. No Sicoob, 15% do PR, com gatilho de alerta em 13%. Ao atingir o gatilho, a cooperativa comunica a área de riscos da central para mitigação.',
     fecharBalanco: 'Todo crédito novo precisa de dinheiro. Ligado: se as operações somarem mais ativo que passivo, a diferença entra como RDC pós; se sobrar passivo, a sobra vira aplicação pós na central. Desligue se já lançou o funding de cada operação.',
     taxaFunding: 'Taxa da captação pós que financia a diferença quando as operações têm mais ativo que passivo.',
     taxaAplicacao: 'Taxa da aplicação pós da sobra quando as operações têm mais passivo que ativo.',

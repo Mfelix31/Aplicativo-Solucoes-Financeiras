@@ -69,9 +69,9 @@
           <div class="hint" id="taxaBaseHint">Meta Selic de referência.</div>
         </div>
         <div class="field">
-          <label for="nivel1">Nível I</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="nivel1" placeholder="R$ 0,00"></div>
-          <div class="hint">Do DLO da cooperativa. Opcional: sem ele, os percentuais do capital ficam em branco.</div>
+          <label for="pr">Patrimônio de Referência (PR)</label>
+          <div class="row-input"><input type="text" inputmode="decimal" id="pr" placeholder="R$ 0,00"></div>
+          <div class="hint">Régua dos limites de IRRBB no Sicoob (aba Limites do relatório, DLO). Vem preenchido ao carregar o relatório de IRRBB.</div>
         </div>
         <div class="field">
           <label for="escala">Escala do choque</label>
@@ -85,13 +85,13 @@
         </div>
         <div class="field">
           <label for="limNii">Limite de ΔNII</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="limNii" placeholder="ex.: 20"><span class="suffix">% da margem</span></div>
-          <div class="hint">Da política de IRRBB (art. 31). Opcional: liga o semáforo.</div>
+          <div class="row-input"><input type="text" inputmode="decimal" id="limNii" placeholder="ex.: 14"><span class="suffix">% do PR</span></div>
+          <div class="hint">Sicoob, modelo padronizado: 14% do PR, alerta em 12% (limite − 2 p.p.). Opcional: liga o semáforo.</div>
         </div>
         <div class="field">
           <label for="limEve">Limite de ΔEVE</label>
-          <div class="row-input"><input type="text" inputmode="decimal" id="limEve" placeholder="ex.: 15"><span class="suffix">% do Nível I</span></div>
-          <div class="hint">Da política de IRRBB. Precisa do Nível I.</div>
+          <div class="row-input"><input type="text" inputmode="decimal" id="limEve" placeholder="ex.: 15"><span class="suffix">% do PR</span></div>
+          <div class="hint">Sicoob, modelo padronizado: 15% do PR, alerta em 13%. Ao atingir o alerta, comunicar a área de riscos da central.</div>
         </div>
       </div>
     </section>
@@ -118,9 +118,10 @@
       <div class="acoes">
         <button class="ghost" type="button" id="btnSalvarBase">Salvar balanço base</button>
         <button class="ghost" type="button" id="btnCarregarBase">Carregar balanço base</button>
-        <input type="file" id="arquivoBase" accept=".json,.csv,.txt,application/json,text/csv,text/plain" class="hidden" aria-label="Arquivo do balanço base">
+        <input type="file" id="arquivoBase" accept=".xlsx,.json,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json,text/csv,text/plain" class="hidden" aria-label="Arquivo do balanço base ou relatório de IRRBB">
         <span class="hint" id="baseMsg" aria-live="polite"></span>
       </div>
+      <p class="nota"><strong>Relatório de IRRBB do mês (recomendado):</strong> "Carregar balanço base" também abre o .xlsx "IRRBB e Risco de Mercado" do Sicoob (abas Limites, EVE, NII e ALM). A tabela vira uma linha por produto e fator (pré, % do CDI, % da Selic, TR, sem remuneração), com saldo contábil, MtM, duration e taxa contratada, inclusive a centralização financeira, e a data-base, o PR e os limites do Sicoob vêm preenchidos. O ΔEVE e o ΔNII de hoje ficam iguais aos do relatório (veja a conciliação no resultado dos choques).</p>
       <p class="nota">O <strong>balanço base</strong> fica num arquivo no seu computador: "Salvar" baixa a tabela e a data-base; "Carregar" abre esse arquivo (ou um CSV com as colunas Lado, Indexador, Produto, Saldo, Taxa, Prazo e Fluxo) e substitui a tabela. O arquivo não é enviado a lugar nenhum.</p>
       <details class="colar">
         <summary>Colar do Excel</summary>
@@ -169,10 +170,21 @@
       <div class="graf" id="grafCenarios"></div>
       <div class="table-scroll">
         <table class="tabela">
-          <thead><tr><th>Cenário</th><th class="n">ΔEVE</th><th class="n">ΔNII 12 meses</th><th class="n">ΔEVE / Nível I</th><th class="n">ΔNII / margem</th></tr></thead>
+          <thead><tr><th>Cenário</th><th class="n">ΔEVE</th><th class="n">ΔNII 12 meses</th><th class="n">ΔEVE / PR</th><th class="n">ΔNII / PR</th></tr></thead>
           <tbody id="tbCenarios"></tbody>
         </table>
       </div>
+      <details class="colar conc" id="conciliacao">
+        <summary>Conciliação com o relatório oficial de IRRBB, por produto</summary>
+        <p class="sub" id="concTexto"></p>
+        <div class="table-scroll">
+          <table class="tabela">
+            <thead><tr><th>Produto</th><th class="n">ΔEVE +400 oficial</th><th class="n">ΔEVE +400 motor</th><th class="n">Aderência</th><th class="n">ΔNII +400 oficial</th><th class="n">ΔNII +400 motor</th><th class="n">Aderência</th></tr></thead>
+            <tbody id="tbConciliacao"></tbody>
+          </table>
+        </div>
+        <p class="nota">Positivo = perda. "Motor" é o cálculo deste app a partir do saldo, do MtM, da duration e da taxa de cada linha: no prefixado, parcelas mensais com a mesma duration e o mesmo MtM do relatório e o choque somado à taxa anual; no pós, o valor que reprecifica no 1º dia útil a % do CDI. A diferença (ajuste) entra nos paralelos ±400 para o "hoje" bater com o oficial. Operações novas e mudanças de saldo e prazo passam pelo motor; o ajuste acompanha o saldo da linha. O ΔNII do prefixado tem aderência menor porque o relatório usa o calendário real das parcelas dos próximos 12 meses, que não vem no arquivo.</p>
+      </details>
     </section>
 
     <section class="panel" id="painelHistorico">
@@ -187,7 +199,7 @@
       <div class="graf" id="grafHistorico"></div>
       <div class="table-scroll">
         <table class="tabela">
-          <thead><tr><th>Data-base</th><th class="n">Margem 12 meses</th><th class="n">Gap até 12 meses</th><th class="n">Pior ΔNII</th><th class="n">ΔNII / margem</th><th class="n">Pior ΔEVE</th><th class="n">ΔEVE / Nível I</th><th class="n">DGAP</th><th><span class="sr">Remover</span></th></tr></thead>
+          <thead><tr><th>Data-base</th><th class="n">Margem 12 meses</th><th class="n">Gap até 12 meses</th><th class="n">Pior ΔNII</th><th class="n">ΔNII / PR</th><th class="n">Pior ΔEVE</th><th class="n">ΔEVE / PR</th><th class="n">DGAP</th><th><span class="sr">Remover</span></th></tr></thead>
           <tbody id="tbHistorico"></tbody>
         </table>
       </div>
@@ -253,7 +265,7 @@
 
     <section class="panel">
       <h2>Hoje × com as operações</h2>
-      <p class="sub">Verde melhora, vermelho piora. Usa a taxa base, a escala, o Nível I e o seu cenário da etapa 1.</p>
+      <p class="sub">Verde melhora, vermelho piora. Usa a taxa base, a escala, o PR e o seu cenário da etapa 1.</p>
       <div class="table-scroll">
         <table class="tabela">
           <thead><tr><th>Indicador</th><th class="n">Hoje</th><th class="n">Com as operações</th><th class="n">Diferença</th></tr></thead>
@@ -360,6 +372,7 @@
 <script src="dados/irrbb-mercado.js"></script>
 <script src="dados/alm-balanco-base.js"></script>
 <script src="engine/alm.js"></script>
+<script src="assets/xlsx-leve.js"></script>
 
 <script src="paginas/alm.js"></script>
 <script src="assets/ajuda.js"></script>

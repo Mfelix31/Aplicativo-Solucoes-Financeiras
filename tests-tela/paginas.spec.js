@@ -133,14 +133,16 @@ test('ALM: exemplo, choques e projeção de + R$ 5 mi aparecem em R$ sem NaN', a
   const erros = await abrir(page, 'alm.html');
   await page.click('#btnExemplo');
   await expect(page.locator('#linhasBase tr')).toHaveCount(7);
-  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);   // conferido em tests/alm.test.js
-  await expect(page.locator('#rNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);     // o resumo do topo mostra o mesmo número
+  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?10\.095\.016,81$/);   // conferido em tests/alm.test.js
+  await expect(page.locator('#rNii')).toHaveText(/^R\$\s?10\.095\.016,81$/);     // o resumo do topo mostra o mesmo número
   await expect(page.locator('#tbCenarios tr')).toHaveCount(6);
   await expect(page.locator('#tbCenarios')).toContainText('Perda de');
   await page.fill('#dataBase', '2026-10');
   await expect(page.locator('#resumoData')).toContainText('out/2026');
-  await page.fill('#limNii', '20');
+  await page.fill('#pr', '100 mi');                                             // limites em % do PR
+  await page.fill('#limNii', '14');
   await expect(page.locator('#rNiiTxt .semaforo')).toBeVisible();
+  await expect(page.locator('#rNiiTxt')).toContainText('10,1% do PR');
   await page.fill('#selicAlvo', '12,25');
   await expect(page.locator('#tbCenarios tr')).toHaveCount(7);
   await expect(page.locator('#resumoTexto')).toContainText('chegando aos poucos');
@@ -167,7 +169,7 @@ test('ALM: a página abre com o balanço base de out/2026 já calculado', async 
   await expect(page.locator('#linhasBase tr')).toHaveCount(17);
   await expect(page.locator('#dataBase')).toHaveValue('2026-10');
   await expect(page.locator('#resumoData')).toContainText('out/2026');
-  await expect(page.locator('#rNii')).toHaveText(/^R\$\s?138\.642\.430,21$/);   // conferido em tests/alm.test.js
+  await expect(page.locator('#rNii')).toHaveText(/^R\$\s?124\.788\.332,48$/);   // conferido em tests/alm.test.js
   await expect(page.locator('#kAtivo')).toHaveText(/^R\$\s?6\.469\.500\.000,00$/);
   await page.click('#btnExemplo');
   await expect(page.locator('#linhasBase tr')).toHaveCount(7);
@@ -191,7 +193,7 @@ test('ALM: balanço base salvo em arquivo volta igual ao carregar (dados fictíc
   await page.setInputFiles('#arquivoBase', caminho);
   await expect(page.locator('#linhasBase tr')).toHaveCount(7);
   await expect(page.locator('#dataBase')).toHaveValue('2026-10');
-  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?11\.295\.375,07$/);   // mesmo resultado do exemplo
+  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?10\.095\.016,81$/);   // mesmo resultado do exemplo
   await expect(page.locator('#baseMsg')).toContainText('7 linha(s)');
   // CSV com sem vencimento e uma linha inválida
   await page.setInputFiles('#arquivoBase', {name: 'base.csv', mimeType: 'text/csv', buffer: Buffer.from('Lado;Indexador;Produto;Saldo;Taxa;Prazo;Fluxo\nAtivo;Pré;Crédito;10 mi;20;365;vence\nPassivo;Sem vencimento;Depósito à vista;8 mi;0;720;\nqualquer;;;;;;')});
@@ -252,5 +254,31 @@ test('modo offline: depois da 1ª visita, as 6 páginas abrem e calculam sem int
   await page.goto('/planejamento.html');
   await expect(page.locator('#k_meta')).not.toHaveText('—');
   await context.setOffline(false);
+  expect(erros).toEqual([]);
+});
+
+test('ALM: relatório de IRRBB em .xlsx (fictício) vira a tabela, preenche PR e limites e bate com o oficial', async ({ page }) => {
+  const { ABAS, xlsx } = require('../tests/fixtures/relatorio-irrbb-ficticio.js');
+  const erros = await abrir(page, 'alm.html');
+  await page.setInputFiles('#arquivoBase', {name: 'Coop_9999_IRRBBeRMercado_20261030.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx(ABAS)});
+  await expect(page.locator('#linhasBase tr')).toHaveCount(5);
+  await expect(page.locator('#linhasBase tr.do-relatorio')).toHaveCount(5);
+  await expect(page.locator('#dataBase')).toHaveValue('2026-10');
+  await expect(page.locator('#pr')).toHaveValue(/^R\$\s?1\.000,00$/);
+  await expect(page.locator('#limEve')).toHaveValue('15');
+  await expect(page.locator('#limNii')).toHaveValue('14');
+  await expect(page.locator('#baseMsg')).toContainText('bate com a aba Limites');
+  await expect(page.locator('#resEve')).toHaveText(/^R\$\s?38,90$/);          // ΔEVE +400 oficial da aba Limites
+  await expect(page.locator('#resNii')).toHaveText(/^R\$\s?6,75$/);           // ΔNII +400 oficial
+  await expect(page.locator('#resEveTxt')).toContainText('3,9% do PR');
+  await expect(page.locator('#rEveTxt .semaforo')).toHaveCount(1);
+  await expect(page.locator('#conciliacao')).toBeVisible();
+  await expect(page.locator('#tbConciliacao tr')).toHaveCount(5);              // 4 produtos com risco + total
+  await expect(page.locator('#tbConciliacao tr').first()).toContainText('Empréstimo · pré');
+  // mudar o indexador desliga a conciliação daquela linha
+  await page.locator('#linhasBase tr').nth(1).locator('select[data-k="indexador"]').selectOption('pos');
+  await expect(page.locator('#linhasBase tr.do-relatorio')).toHaveCount(4);
+  const texto = await textoDaPagina(page);
+  expect(texto).not.toMatch(/\bNaN\b|Infinity|undefined/);
   expect(erros).toEqual([]);
 });
