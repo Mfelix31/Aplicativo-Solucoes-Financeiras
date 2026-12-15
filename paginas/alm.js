@@ -63,7 +63,7 @@ function desenharMercado(){
 let seq = 1;
 const base = [];
 const operacoes = [];
-const novaLinha = (lado, extra) => Object.assign({id: seq++, lado, indexador: 'pre', produto: '', saldo: '', taxa: '', prazo: '', fluxo: lado === 'ativo' ? 'amortiza' : 'vence', usar: true}, extra || {});
+const novaLinha = (lado, extra) => Object.assign({id: seq++, lado, indexador: 'pre', produto: '', saldo: '', taxa: '', prazo: '', fluxo: lado === 'ativo' ? 'amortiza' : 'vence', usar: true, relatorio: null}, extra || {});
 
 const EXEMPLO = [
   ['ativo', 'pre', 'Empréstimo', 'R$ 300.000.000,00', '24', '1200', 'amortiza'],
@@ -80,7 +80,7 @@ const deLista = ([lado, indexador, produto, saldo, taxa, prazo, fluxo]) => novaL
 function paraMotor(l){
   const saldo = E.lerValor(l.saldo), taxa = E.lerNumero(l.taxa), prazo = E.lerNumero(l.prazo);
   const erro = !Number.isFinite(saldo) ? 'saldo' : !Number.isFinite(taxa) ? 'taxa' : !Number.isFinite(prazo) ? 'prazo' : (saldo < 0 || prazo < 0) ? 'valor negativo' : null;
-  return erro ? {erro} : {linha: {lado: l.lado, indexador: l.indexador, saldo, taxa, prazo, fluxo: l.fluxo}};
+  return erro ? {erro} : {linha: Object.assign({lado: l.lado, indexador: l.indexador, produto: l.produto, saldo, taxa, prazo, fluxo: l.fluxo}, l.relatorio ? {relatorio: l.relatorio} : {})};
 }
 
 function opcoes(lista, atual){
@@ -90,7 +90,7 @@ function htmlLinha(l, comUsar){
   return (comUsar ? '<td><input type="checkbox" data-k="usar" aria-label="Usar esta operação"' + (l.usar ? ' checked' : '') + '></td>' : '') +
     '<td><select data-k="lado" aria-label="Lado">' + opcoes([['ativo', 'Ativo'], ['passivo', 'Passivo']], l.lado) + '</select></td>' +
     '<td><select data-k="indexador" aria-label="Indexador">' + opcoes([['pre', 'Pré'], ['pos', 'Pós'], ['sv', 'Sem vencimento']], l.indexador) + '</select></td>' +
-    '<td><input type="text" data-k="produto" maxlength="40" aria-label="' + (comUsar ? 'Descrição' : 'Produto') + '" value="' + esc(l.produto) + '"></td>' +
+    '<td><input type="text" data-k="produto" maxlength="60" aria-label="' + (comUsar ? 'Descrição' : 'Produto') + '" value="' + esc(l.produto) + '"></td>' +
     '<td><input type="text" inputmode="decimal" class="dinheiro" data-k="saldo" aria-label="Saldo em reais" placeholder="R$ 0,00" value="' + esc(textoMoeda(l.saldo)) + '"></td>' +
     '<td><input type="text" inputmode="decimal" class="num" data-k="taxa" aria-label="Taxa ao ano" value="' + esc(l.taxa) + '"></td>' +
     '<td><input type="text" inputmode="decimal" class="num" data-k="prazo" aria-label="Prazo médio em dias" value="' + esc(l.prazo) + '"></td>' +
@@ -104,10 +104,12 @@ function desenharLinhas(lista, tbodyId, vazioId, comUsar){
   lista.forEach(l => {
     const tr = document.createElement('tr');
     tr.innerHTML = htmlLinha(l, comUsar);
+    if(l.relatorio){ tr.classList.add('do-relatorio'); tr.title = 'Linha do relatório de IRRBB: o resultado de hoje usa o ΔEVE e o ΔNII oficiais desta linha. Saldo e prazo podem ser alterados para simular.'; }
     tr.querySelectorAll('[data-k]').forEach(el => {
       const k = el.dataset.k;
       const ev = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
-      el.addEventListener(ev, () => { l[k] = el.type === 'checkbox' ? el.checked : el.value; recalcular(); });
+      // mudar lado, indexador ou fluxo de uma linha do relatório de IRRBB desliga a conciliação dela (vira linha comum do motor)
+      el.addEventListener(ev, () => { l[k] = el.type === 'checkbox' ? el.checked : el.value; if(l.relatorio && (k === 'lado' || k === 'indexador' || k === 'fluxo')){ l.relatorio = null; tr.classList.remove('do-relatorio'); } recalcular(); });
       if(k === 'saldo') el.addEventListener('blur', () => { const f = textoMoeda(el.value); if(f !== el.value){ el.value = f; l.saldo = f; recalcular(); } });
     });
     tr.querySelector('.btn-rm').addEventListener('click', () => {
@@ -158,7 +160,7 @@ const textoTaxa = v => v.toLocaleString('pt-BR', {maximumFractionDigits: 6, useG
 function salvarBase(){
   const validas = base.map(l => ({l, r: paraMotor(l)})).filter(x => x.r.linha);
   if(!validas.length){ msgBase('Preencha o balanço antes de salvar.'); return; }
-  const arq = E.arquivoBalanco(validas.map(x => Object.assign({}, x.r.linha, {produto: x.l.produto})), $('dataBase').value);
+  const arq = E.arquivoBalanco(validas.map(x => Object.assign({}, x.r.linha, {produto: x.l.produto})), $('dataBase').value);   // linhas do relatório levam o campo relatorio
   const blob = new Blob([JSON.stringify(arq, null, 2)], {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -167,15 +169,40 @@ function salvarBase(){
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   msgBase('Arquivo salvo com ' + arq.linhas.length + ' linha(s)' + (validas.length < base.length ? '; linhas com erro ficaram de fora' : '') + '.');
 }
+/** relatório "IRRBB e Risco de Mercado" (.xlsx): lido no próprio navegador por assets/xlsx-leve.js, nada é enviado */
+async function carregarRelatorio(arquivo){
+  if(arquivo.size > 20e6){ msgBase('Arquivo grande demais (mais de 20 MB).'); return; }
+  let r;
+  try {
+    const {abas} = await XlsxLeve.ler(await arquivo.arrayBuffer());
+    r = E.lerRelatorioIrrbb(abas, {taxaBase: E.lerNumero($('taxaBase').value) || 13.75});
+  } catch(e){ msgBase('Não consegui ler a planilha: ' + (e && e.message ? e.message : 'formato inesperado') + '.'); return; }
+  if(!r){ msgBase('Não carreguei: a planilha não tem as abas EVE (P3), NII (P3) e ALM (P3) do relatório de IRRBB.'); return; }
+  if(!r.linhas.length){ msgBase('Não carreguei: nenhuma linha com saldo no relatório.'); return; }
+  base.splice(0, base.length, ...r.linhas.map(l => novaLinha(l.lado, {indexador: l.indexador, produto: l.produto, saldo: brl(l.saldo), taxa: textoTaxa(l.taxa), prazo: String(l.prazo), fluxo: l.fluxo, relatorio: l.relatorio})));
+  if(r.dataBase) $('dataBase').value = r.dataBase;
+  if(r.pr) $('pr').value = brl(r.pr);
+  if(!$('limEve').value.trim()) $('limEve').value = '15';
+  if(!$('limNii').value.trim()) $('limNii').value = '14';
+  $('escala').value = '100';
+  $('baseFonte').textContent = 'Balanço do relatório de IRRBB' + (r.cooperativa ? ' · ' + r.cooperativa : '') + (r.dataBase ? ' · ' + mesAno(r.dataBase) : '') + '.';
+  $('conciliacao').open = true;
+  desenharBase();
+  recalcular();
+  const s = r.somaLinhas, o = r.oficial, bate = (a, b) => a == null ? '' : Math.abs(a - b) <= 1 ? ' (bate com a aba Limites)' : ' (aba Limites: ' + brl(a) + ')';
+  msgBase(r.linhas.length + ' linha(s) do relatório' + (r.dataBase ? ', data-base ' + mesAno(r.dataBase) : '') + (r.pr ? ', PR ' + brl(r.pr) : '') +
+    '. Paralelo de alta: ΔEVE ' + perdaGanho(s.eveAlta) + bate(o.eveAlta, s.eveAlta) + '; ΔNII ' + perdaGanho(s.niiAlta) + bate(o.niiAlta, s.niiAlta) + '.' + (r.avisos.length ? ' Atenção: ' + r.avisos.join('; ') + '.' : ''));
+}
 function carregarBase(arquivo){
   if(!arquivo) return;
+  if(/\.xlsx$/i.test(arquivo.name)){ carregarRelatorio(arquivo); return; }
   if(arquivo.size > 2e6){ msgBase('Arquivo grande demais para um balanço (mais de 2 MB).'); return; }
   const leitor = new FileReader();
   leitor.onerror = () => msgBase('Não foi possível ler o arquivo.');
   leitor.onload = () => {
     const r = E.lerArquivoBalanco(leitor.result);
     if(r.erro){ msgBase('Não carreguei: ' + r.erro + '.'); return; }
-    base.splice(0, base.length, ...r.linhas.map(l => novaLinha(l.lado, {indexador: l.indexador, produto: l.produto, saldo: brl(l.saldo), taxa: textoTaxa(l.taxa), prazo: String(l.prazo), fluxo: l.fluxo})));
+    base.splice(0, base.length, ...r.linhas.map(l => novaLinha(l.lado, {indexador: l.indexador, produto: l.produto, saldo: brl(l.saldo), taxa: textoTaxa(l.taxa), prazo: String(l.prazo), fluxo: l.fluxo, relatorio: l.relatorio || null})));
     if(r.dataBase) $('dataBase').value = r.dataBase;
     desenharBase();
     recalcular();
@@ -201,7 +228,7 @@ function params(){
     taxaBase: E.lerNumero($('taxaBase').value),
     escala: E.lerNumero($('escala').value) / 100,
     selicAlvo: alvo === '' ? null : E.lerNumero(alvo),
-    nivel1: E.lerValor($('nivel1').value),
+    pr: E.lerValor($('pr').value),
     limNii: $('limNii').value.trim() === '' ? null : E.lerNumero($('limNii').value),
     limEve: $('limEve').value.trim() === '' ? null : E.lerNumero($('limEve').value),
     dataBase: $('dataBase').value
@@ -247,7 +274,7 @@ function recalcular(){
   if(!Number.isFinite(p.taxaBase)) erros.push('Taxa base inválida');
   if(!Number.isFinite(p.escala)) erros.push('Escala do choque inválida');
   if(p.selicAlvo != null && !Number.isFinite(p.selicAlvo)) erros.push('Selic do seu cenário inválida');
-  if(!Number.isFinite(p.nivel1)) erros.push('Nível I inválido');
+  if(!Number.isFinite(p.pr)) erros.push('PR inválido');
   if(p.limNii != null && !Number.isFinite(p.limNii)) erros.push('Limite de ΔNII inválido');
   if(p.limEve != null && !Number.isFinite(p.limEve)) erros.push('Limite de ΔEVE inválido');
   $('errBanner').textContent = erros.length ? 'Confira: ' + erros.join(' · ') + '. As linhas com erro ficam fora do cálculo.' : '';
@@ -259,6 +286,7 @@ function recalcular(){
   ultimo = {proj, p};
   desenharResumo(proj.hoje, p);
   desenharHoje(proj.hoje, p);
+  desenharConciliacao(B.linhas, p);
   desenharLiquidez(proj.hoje);
   desenharProjecao(proj, p);
 }
@@ -266,7 +294,8 @@ function limpar(){
   ultimo = null;
   ['kAtivo', 'kPassivo', 'kGapPos', 'kMargem', 'kDurAtivo', 'kDurPassivo', 'kDgap', 'k1pp', 'resEve', 'resNii'].forEach(id => { $(id).textContent = '—'; });
   ['resEveTxt', 'resNiiTxt'].forEach(id => { $(id).textContent = 'Preencha o balanço.'; });
-  ['tbGaps', 'tbCenarios', 'tbComparacao', 'tbLiquidez', 'resLimites'].forEach(id => { $(id).innerHTML = ''; });
+  ['tbGaps', 'tbCenarios', 'tbComparacao', 'tbLiquidez', 'resLimites', 'tbConciliacao'].forEach(id => { $(id).innerHTML = ''; });
+  $('conciliacao').classList.add('hidden');
   ['grafGaps', 'grafCenarios', 'grafGapsComp', 'grafLiquidez'].forEach(id => { $(id).innerHTML = ''; });
   desenharResumo(null, params());
 }
@@ -280,22 +309,40 @@ function desenharResumo(r, p){
     ['rNiiTxt', 'rEveTxt', 'r1ppTxt', 'rDgapTxt'].forEach(id => { $(id).innerHTML = ''; });
     return;
   }
-  const n = r.piorNii, e = r.piorEve, s1 = r.sensibilidade1pp, d = r.duration, n1 = p.nivel1 > 0 ? p.nivel1 : null;
-  const niiPct = r.margem > 0 ? n.valor / r.margem * 100 : NaN, evePct = n1 ? e.valor / n1 * 100 : NaN;
+  const n = r.piorNii, e = r.piorEve, s1 = r.sensibilidade1pp, d = r.duration, pr = p.pr > 0 ? p.pr : null;
+  const niiPct = pr ? n.valor / pr * 100 : NaN, evePct = pr ? e.valor / pr * 100 : NaN, niiMg = r.margem > 0 ? n.valor / r.margem * 100 : NaN;
   let t = n.valor > 0
-    ? 'O maior risco para o resultado é o ' + n.nome.toLowerCase() + ': a margem dos próximos 12 meses cairia ' + brl(n.valor) + (Number.isFinite(niiPct) ? ', ou ' + pp(niiPct) + ' da margem de ' + brl(r.margem) : '') + '.'
+    ? 'O maior risco para o resultado é o ' + n.nome.toLowerCase() + ': a margem dos próximos 12 meses cairia ' + brl(n.valor) + (Number.isFinite(niiPct) ? ', ' + pp(niiPct) + ' do PR' : '') + (Number.isFinite(niiMg) ? ' (' + pp(niiMg) + ' da margem de ' + brl(r.margem) + ')' : '') + '.'
     : 'Nenhum choque paralelo reduz a margem dos próximos 12 meses (' + brl(r.margem) + ').';
+  if(e.valor > 0 && Number.isFinite(evePct)) t += ' No valor econômico, o ' + e.nome.toLowerCase() + ' tira ' + brl(e.valor) + ', ' + pp(evePct) + ' do PR.';
   t += ' Cada 1 ponto de Selic a ' + (s1.nii > 0 ? 'mais' : 'menos') + ' tira cerca de ' + brl(Math.abs(s1.nii)) + ' da margem do ano.';
   if(r.niiProprio != null) t += ' No seu cenário (Selic a ' + pp(p.selicAlvo, 2) + ' em 12 meses, chegando aos poucos), a margem ' + (r.niiProprio > 0 ? 'perde ' : 'ganha ') + brl(Math.abs(r.niiProprio)) + '.';
   $('resumoTexto').textContent = t;
   $('rNii').textContent = brl(Math.max(0, n.valor));
-  $('rNiiTxt').innerHTML = n.valor > 0 ? esc(n.nome) + (Number.isFinite(niiPct) ? ' · ' + pp(niiPct) + ' da margem' : '') + selo(E.semaforo(niiPct, p.limNii)) : 'Sem perda nos cenários paralelos.';
+  $('rNiiTxt').innerHTML = n.valor > 0 ? esc(n.nome) + (pr ? ' · ' + pp(niiPct) + ' do PR' + selo(E.semaforo(niiPct, p.limNii)) : ' · informe o PR para ver o %') : 'Sem perda nos cenários paralelos.';
   $('rEve').textContent = brl(Math.max(0, e.valor));
-  $('rEveTxt').innerHTML = e.valor > 0 ? esc(e.nome) + (n1 ? ' · ' + pp(evePct) + ' do Nível I' + selo(E.semaforo(evePct, p.limEve)) : ' · informe o Nível I para ver o %') : 'Nenhum cenário gera perda de valor.';
+  $('rEveTxt').innerHTML = e.valor > 0 ? esc(e.nome) + (pr ? ' · ' + pp(evePct) + ' do PR' + selo(E.semaforo(evePct, p.limEve)) : ' · informe o PR para ver o %') : 'Nenhum cenário gera perda de valor.';
   $('r1pp').textContent = brl(Math.abs(s1.nii));
   $('r1ppTxt').textContent = (s1.nii > 0 ? 'Perda' : 'Ganho') + ' na margem do ano se a Selic subir 1 p.p. (o contrário se cair). No valor: ' + perdaGanho(s1.eve) + '.';
   $('rDgap').textContent = anos(d.gap);
   $('rDgapTxt').textContent = 'Ativo ' + anos(d.ativo) + ' × passivo ' + anos(d.passivo) + '. ' + (d.gap > 0 ? 'Positivo: alta de juros reduz o valor do balanço.' : 'Negativo: alta de juros aumenta o valor do balanço.');
+}
+
+/** conciliação das linhas do relatório de IRRBB: oficial × motor, por produto (etapa 1) */
+function desenharConciliacao(linhas, p){
+  const C = E.conciliacao(linhas, p);
+  $('conciliacao').classList.toggle('hidden', !C.length);
+  if(!C.length){ $('tbConciliacao').innerHTML = ''; $('concTexto').textContent = ''; return; }
+  // aderência só onde o oficial pesa (≥ 0,1% do maior valor da coluna); linhas sem risco (sem remuneração, TR) ficam de fora
+  const maxE = Math.max(...C.map(c => Math.abs(c.oficial.eveAlta))), maxN = Math.max(...C.map(c => Math.abs(c.oficial.niiAlta)));
+  const ad = (m, o, ref) => !(Math.abs(o) > 0) || Math.abs(o) < (ref || 0) * 1e-3 ? '—' : pp(m / o * 100, 1);
+  const T = {oe: 0, me: 0, on: 0, mn: 0};
+  const linhasHtml = C.filter(c => Math.abs(c.oficial.eveAlta) + Math.abs(c.oficial.niiAlta) + Math.abs(c.motor.eveAlta) + Math.abs(c.motor.niiAlta) > 0.005).map(c => {
+    T.oe += c.oficial.eveAlta; T.me += c.motor.eveAlta; T.on += c.oficial.niiAlta; T.mn += c.motor.niiAlta;
+    return '<tr><td>' + esc(c.linha.produto || '') + '</td><td class="n">' + brl(c.oficial.eveAlta) + '</td><td class="n">' + brl(c.motor.eveAlta) + '</td><td class="n">' + ad(c.motor.eveAlta, c.oficial.eveAlta, maxE) + '</td><td class="n">' + brl(c.oficial.niiAlta) + '</td><td class="n">' + brl(c.motor.niiAlta) + '</td><td class="n">' + ad(c.motor.niiAlta, c.oficial.niiAlta, maxN) + '</td></tr>';
+  });
+  $('tbConciliacao').innerHTML = linhasHtml.join('') + '<tr class="total"><td>Total</td><td class="n">' + brl(T.oe) + '</td><td class="n">' + brl(T.me) + '</td><td class="n">' + ad(T.me, T.oe) + '</td><td class="n">' + brl(T.on) + '</td><td class="n">' + brl(T.mn) + '</td><td class="n">' + ad(T.mn, T.on) + '</td></tr>';
+  $('concTexto').textContent = C.length + ' linha(s) vieram do relatório. Sozinho, o motor chega a ' + ad(T.me, T.oe) + ' do ΔEVE oficial no paralelo de alta; o ajuste de ' + brl(T.oe - T.me) + ' fecha a diferença. Aderência = motor ÷ oficial.';
 }
 
 /** mapa de liquidez (etapa 2) */
@@ -313,17 +360,17 @@ function desenharHoje(r, p){
   $('kDurPassivo').textContent = anos(r.duration.passivo);
   $('kDgap').textContent = anos(r.duration.gap);
   $('k1pp').textContent = perdaGanho(r.sensibilidade1pp.nii);
-  const n1 = p.nivel1 > 0 ? p.nivel1 : null;
+  const n1 = p.pr > 0 ? p.pr : null;
   const e = r.piorEve, n = r.piorNii;
   $('resEve').textContent = brl(Math.max(0, e.valor));
-  $('resEveTxt').textContent = e.valor <= 0 ? 'Nenhum cenário gera perda de valor.' : e.nome + (n1 ? ' · ' + pp(e.valor / n1 * 100) + ' do Nível I' + (e.valor / n1 > 0.15 ? ' · acima de 15%' : '') : ' · informe o Nível I para ver o %');
+  $('resEveTxt').textContent = e.valor <= 0 ? 'Nenhum cenário gera perda de valor.' : e.nome + (n1 ? ' · ' + pp(e.valor / n1 * 100) + ' do PR' : ' · informe o PR para ver o %');
   $('resNii').textContent = brl(Math.max(0, n.valor));
-  $('resNiiTxt').textContent = n.valor <= 0 ? 'Nenhum cenário paralelo reduz a margem.' : n.nome + (r.margem > 0 ? ' · ' + pp(n.valor / r.margem * 100) + ' da margem de 12 meses' : '') + (n1 ? ' · ' + pp(n.valor / n1 * 100) + ' do Nível I' : '');
+  $('resNiiTxt').textContent = n.valor <= 0 ? 'Nenhum cenário paralelo reduz a margem.' : n.nome + (n1 ? ' · ' + pp(n.valor / n1 * 100) + ' do PR' : ' · informe o PR para ver o %') + (r.margem > 0 ? ' · ' + pp(n.valor / r.margem * 100) + ' da margem de 12 meses' : '');
   $('tbGaps').innerHTML = r.gaps.map(g => '<tr><td>' + esc(g.nome) + '</td><td class="n">' + brl(g.ativo) + '</td><td class="n">' + brl(g.passivo) + '</td><td class="n' + (g.gap < 0 ? ' neg' : '') + '">' + brl(g.gap) + '</td><td class="n' + (g.acumulado < 0 ? ' neg' : '') + '">' + brl(g.acumulado) + '</td></tr>').join('');
-  const niiPct = r.margem > 0 ? Math.max(0, n.valor) / r.margem * 100 : NaN, evePct = n1 ? Math.max(0, e.valor) / n1 * 100 : NaN;
+  const niiPct = n1 ? Math.max(0, n.valor) / n1 * 100 : NaN, evePct = n1 ? Math.max(0, e.valor) / n1 * 100 : NaN;
   const linhaLimite = (rot, v, lim, falta) => '<p>' + esc(rot) + ': ' + (Number.isFinite(v) ? pp(v) + (lim != null ? ' · limite ' + pp(lim) + selo(E.semaforo(v, lim)) : ' · sem limite informado') : esc(falta)) + '</p>';
-  $('resLimites').innerHTML = linhaLimite('Pior ΔNII / margem de 12 meses', niiPct, p.limNii, 'margem zerada') + linhaLimite('Pior ΔEVE / Nível I', evePct, p.limEve, 'informe o Nível I');
-  $('tbCenarios').innerHTML = r.cenarios.map(c => '<tr><td>' + esc(c.chave === 'proprio' ? 'Seu cenário (Selic gradual)' : c.nome) + '</td><td class="n">' + perdaGanho(c.eve) + '</td><td class="n">' + (c.nii == null ? '—' : perdaGanho(c.nii)) + '</td><td class="n">' + (n1 ? pp(c.eve / n1 * 100) : '—') + '</td><td class="n">' + (c.nii == null || !(r.margem > 0) ? '—' : pp(c.nii / r.margem * 100)) + '</td></tr>').join('');
+  $('resLimites').innerHTML = linhaLimite('Pior ΔNII / PR', niiPct, p.limNii, 'informe o PR') + linhaLimite('Pior ΔEVE / PR', evePct, p.limEve, 'informe o PR');
+  $('tbCenarios').innerHTML = r.cenarios.map(c => '<tr><td>' + esc(c.chave === 'proprio' ? 'Seu cenário (Selic gradual)' : c.nome) + '</td><td class="n">' + perdaGanho(c.eve) + '</td><td class="n">' + (c.nii == null ? '—' : perdaGanho(c.nii)) + '</td><td class="n">' + (n1 ? pp(c.eve / n1 * 100) : '—') + '</td><td class="n">' + (c.nii == null || !n1 ? '—' : pp(c.nii / n1 * 100)) + '</td></tr>').join('');
   grafBarras('grafGaps', r.gaps.map(g => ({nome: g.nome, gap: g.gap})), [{k: 'gap', nome: 'Gap', cls: 'b-a', neg: true}], 'Gap de reapreçamento por faixa de prazo');
   grafBarras('grafCenarios', r.cenarios.map(c => ({nome: c.nome, eve: c.eve, nii: c.nii == null ? 0 : c.nii})), [{k: 'eve', nome: 'ΔEVE', cls: 'b-a'}, {k: 'nii', nome: 'ΔNII', cls: 'b-b'}], 'ΔEVE e ΔNII por cenário; positivo é perda');
 }
@@ -333,7 +380,7 @@ function desenharProjecao(proj, p){
     $('grafGapsComp').innerHTML = '';
     return;
   }
-  const a = proj.hoje, b = proj.projetado, n1 = p.nivel1 > 0 ? p.nivel1 : null;
+  const a = proj.hoje, b = proj.projetado, n1 = p.pr > 0 ? p.pr : null;
   // [rótulo, valor, tipo ('R' reais | 'P' %), direção boa (+1 maior é melhor, −1 menor é melhor, 0 neutro)]
   const L = [
     ['Ativo total', m => m.ativo, 'R', 0], ['Passivo total', m => m.passivo, 'R', 0],
@@ -343,8 +390,7 @@ function desenharProjecao(proj, p){
   ];
   if(a.niiProprio != null) L.push(['ΔNII no seu cenário', m => m.niiProprio, 'R', -1]);
   L.push(['Pior ΔEVE (' + b.piorEve.nome.toLowerCase() + ')', m => m.piorEve.valor, 'R', -1]);
-  if(n1) L.push(['Pior ΔEVE / Nível I', m => m.piorEve.valor / n1 * 100, 'P', -1]);
-  L.push(['ΔNII no paralelo de alta / margem', m => m.margem > 0 ? m.niiAlta / m.margem * 100 : NaN, 'P', -1]);
+  if(n1){ L.push(['Pior ΔEVE / PR', m => m.piorEve.valor / n1 * 100, 'P', -1]); L.push(['ΔNII no paralelo de alta / PR', m => m.niiAlta / n1 * 100, 'P', -1]); }
   $('tbComparacao').innerHTML = L.map(([rot, f, tipo, dir]) => {
     const v0 = f(a), v1 = f(b), d = v1 - v0, igual = !Number.isFinite(d) || Math.abs(d) < 0.005;
     const fm = v => tipo === 'R' ? (dir < 0 ? perdaGanho(v) : brl(v)) : pp(v);
@@ -370,7 +416,7 @@ function desenharHistorico(){
   const H = lerHistorico();
   $('histVazio').classList.toggle('hidden', H.length > 0);
   $('btnApagarHist').disabled = !H.length;
-  $('tbHistorico').innerHTML = H.map(h => '<tr><td>' + esc(mesAno(h.dataBase) || h.dataBase) + '</td><td class="n">' + brl(h.margem) + '</td><td class="n' + (h.gap12m < 0 ? ' neg' : '') + '">' + brl(h.gap12m) + '</td><td class="n">' + perdaGanho(h.piorNii) + '</td><td class="n">' + pp(h.niiPctMargem) + '</td><td class="n">' + perdaGanho(h.piorEve) + '</td><td class="n">' + pp(h.evePctNivel1) + '</td><td class="n">' + anos(h.dgap) + '</td><td><button type="button" class="btn-rm" data-db="' + esc(h.dataBase) + '" aria-label="Remover ' + esc(mesAno(h.dataBase)) + '">×</button></td></tr>').join('');
+  $('tbHistorico').innerHTML = H.map(h => '<tr><td>' + esc(mesAno(h.dataBase) || h.dataBase) + '</td><td class="n">' + brl(h.margem) + '</td><td class="n' + (h.gap12m < 0 ? ' neg' : '') + '">' + brl(h.gap12m) + '</td><td class="n">' + perdaGanho(h.piorNii) + '</td><td class="n">' + pp(h.niiPctPR) + '</td><td class="n">' + perdaGanho(h.piorEve) + '</td><td class="n">' + pp(h.evePctPR) + '</td><td class="n">' + anos(h.dgap) + '</td><td><button type="button" class="btn-rm" data-db="' + esc(h.dataBase) + '" aria-label="Remover ' + esc(mesAno(h.dataBase)) + '">×</button></td></tr>').join('');
   $('tbHistorico').querySelectorAll('.btn-rm').forEach(b => b.addEventListener('click', () => {
     gravarHistorico(lerHistorico().filter(h => h.dataBase !== b.dataset.db));
     msgHist('Removido: ' + (mesAno(b.dataset.db) || b.dataset.db) + '.');
@@ -419,7 +465,7 @@ $('btnCopiar').addEventListener('click', copiarTabela);
 $('btnColar').addEventListener('click', colar);
 $('btnOpAtivo').addEventListener('click', () => { operacoes.push(novaLinha('ativo', {usar: true})); desenharOps(); recalcular(); });
 $('btnOpPassivo').addEventListener('click', () => { operacoes.push(novaLinha('passivo', {usar: true})); desenharOps(); recalcular(); });
-['taxaBase', 'nivel1', 'escala', 'selicAlvo', 'limNii', 'limEve', 'dataBase', 'taxaFunding', 'taxaAplicacao'].forEach(id => $(id).addEventListener('input', recalcular));
+['taxaBase', 'pr', 'escala', 'selicAlvo', 'limNii', 'limEve', 'dataBase', 'taxaFunding', 'taxaAplicacao'].forEach(id => $(id).addEventListener('input', recalcular));
 $('btnImprimir').addEventListener('click', () => window.print());
 $('btnGuardarMes').addEventListener('click', guardarMes);
 $('btnSalvarBase').addEventListener('click', salvarBase);
@@ -427,7 +473,7 @@ $('btnCarregarBase').addEventListener('click', () => $('arquivoBase').click());
 $('arquivoBase').addEventListener('change', e => { carregarBase(e.target.files[0]); e.target.value = ''; });
 $('btnApagarHist').addEventListener('click', apagarHistorico);
 $('fecharBalanco').addEventListener('change', recalcular);
-$('nivel1').addEventListener('blur', () => { const f = textoMoeda($('nivel1').value); if(f !== $('nivel1').value){ $('nivel1').value = f; recalcular(); } });
+$('pr').addEventListener('blur', () => { const f = textoMoeda($('pr').value); if(f !== $('pr').value){ $('pr').value = f; recalcular(); } });
 window.addEventListener('resize', () => { desenharHistorico(); if(ultimo){ desenharHoje(ultimo.proj.hoje, ultimo.p); desenharLiquidez(ultimo.proj.hoje); desenharProjecao(ultimo.proj, ultimo.p); } });
 Tema.ligarBotao($('btnTema'));
 

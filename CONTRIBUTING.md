@@ -67,7 +67,7 @@ O fechamento diário do Ibovespa é gravado pela automação no ramo `dados`, se
 - [ ] Textos indicam que é simulação e não recomendação.
 - [ ] Nenhum dado pessoal (nome, CPF, data de nascimento, contato) no código, nos testes ou nos exemplos.
 - [ ] Nada guardado no navegador além do tema e das dicas ocultas. Única exceção autorizada: o histórico mês a mês do módulo ALM (`alm-historico-v1` no localStorage), que guarda só o resumo dos números de cada data-base, nunca a tabela nem dados pessoais.
-- [ ] Balanço real de cooperativa só em `dados/alm-balanco-base.js` (cenário base do ALM, publicado por decisão do dono do projeto; o site é público). Fora dele, testes e exemplos usam só dados fictícios, e outros balanços ficam em arquivo local (`balanco-base-aaaa-mm.json`).
+- [ ] Balanço real de cooperativa só em `dados/alm-balanco-base.js` (cenário base do ALM, publicado por decisão do dono do projeto; o site é público). Fora dele, testes e exemplos usam só dados fictícios, e outros balanços ficam em arquivo local (`balanco-base-aaaa-mm.json`). O relatório de IRRBB do Sicoob (.xlsx) nunca entra no repositório: é aberto no navegador de quem usa; os testes usam o relatório fictício de `tests/fixtures/relatorio-irrbb-ficticio.js`.
 - [ ] Arquivo novo usado por uma página incluído na lista do `sw.js` (o teste `offline.test.js` avisa).
 - [ ] Documentação atualizada quando a estrutura ou uma regra mudou.
 
