@@ -225,14 +225,19 @@ function desenharGraficoLinha(canvasId, pontos, cor){
   ctx.fillText('Resgate', W-padding.right, H-6);
 }
 
-function desenharGraficoMultiplo(canvasId, series){
+/** paraPapel: desenha em tamanho fixo, com resolução dobrada e cores de papel branco (independe do tema da tela) */
+const CORES_PAPEL = {grid:'rgba(0,54,65,.14)', textFaint:'#566A6E', textMuted:'#41555A', textStrong:'#0E2A30'};
+function desenharGraficoMultiplo(canvasId, series, paraPapel){
   const canvas = $(canvasId);
   if(!canvas) return;
-  const cssWidth = canvas.parentElement.clientWidth || 560;
-  canvas.width = cssWidth;
-  canvas.height = 240;
+  const cssWidth = paraPapel ? 680 : (canvas.parentElement.clientWidth || 560);
+  const escala = paraPapel ? 2 : 1;
+  const altura = paraPapel ? 150 : 240;
+  canvas.width = cssWidth * escala;
+  canvas.height = altura * escala;
   const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
+  ctx.scale(escala, escala);
+  const W = cssWidth, H = altura;
   ctx.clearRect(0,0,W,H);
 
   const padding = {top: 34, right: 12, bottom: 26, left: 66};
@@ -252,7 +257,7 @@ function desenharGraficoMultiplo(canvasId, series){
   const xFor = i => padding.left + (plotW * i/(nPontos-1));
   const yFor = v => padding.top + plotH - ((v-minV)/rangeV)*plotH;
 
-  const cores = coresTemaAtual();
+  const cores = paraPapel ? CORES_PAPEL : coresTemaAtual();
   ctx.strokeStyle = cores.grid;
   ctx.lineWidth = 1;
   ctx.font = '10.5px Arial, Helvetica, sans-serif';
@@ -502,6 +507,7 @@ function gerarPdfComparacao(){
     t('preal', $(p+'_realValue').textContent); t('vreal', $(p+'_realMoney').textContent);
     t('final', $(p+'_final').textContent);
   });
+  desenharGraficoMultiplo('prp_grafico', ultimoGraficoCmp, true);
   $('prp_veredito').textContent = $('c_verdictHeadline').textContent + '. ' + $('c_verdictBody').textContent;
   $('prp_premissas').textContent = 'Premissas: ' + d.premissas;
   ativarImpressao('printAreaPar');

@@ -474,8 +474,12 @@ footer{
   body > *:not(.print-active){display:none !important;}
   /* o visual comum dos PDFs mostra #printArea sempre; aqui há três documentos e só o ativo deve sair */
   #printArea:not(.print-active){display:none !important;}
-  #printAreaPar .pr-note{font-size:8.5pt; margin:10px 0 0;}
-  #printAreaPar .pr-verdict{margin:14px 0 0;}
+  #printAreaPar .pr-note{font-size:8pt; margin:8px 0 0;}
+  #printAreaPar .pr-chart-wrap{margin-top:10px; break-inside:avoid;}
+  #printAreaPar .pr-chart{display:block; width:100%; height:auto; margin-top:4px;}
+  #printAreaPar .pr-verdict{margin:12px 0 0; break-inside:avoid;}
+  #printAreaPar.print-active td{padding-top:2px; padding-bottom:2px;}
+  #printAreaPar .pr-footer{margin-top:8px;}
   .print-active td:first-child{color:#41555A;}
   .print-active td:not(:first-child){text-align:right; font-weight:600;}
 }
