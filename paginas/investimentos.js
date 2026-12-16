@@ -421,6 +421,12 @@ $('s_btnPdfComparativo').addEventListener('click', ()=>{
   gerarPdfComparativo(ultimoParComparado[0], ultimoParComparado[1]);
 });
 
+/** só um dos três documentos de impressão fica ativo por vez */
+function ativarImpressao(id){
+  ['printArea', 'printAreaCmp', 'printAreaPar'].forEach(p => $(p).classList.toggle('print-active', p === id));
+  setTimeout(()=>window.print(), 80);
+}
+
 function gerarPdfCenario(c){
   $('pr_titulo').textContent = c.nome;
   $('pr_subtitulo').textContent = 'Gerado em ' + new Date().toLocaleDateString('pt-BR');
@@ -438,9 +444,7 @@ function gerarPdfCenario(c){
   $('pr_valorReal').textContent = fmtBRL(c.valorReal);
   $('pr_valorFinal').textContent = fmtBRL(c.valorFinal);
 
-  $('printArea').classList.add('print-active');
-  $('printAreaCmp').classList.remove('print-active');
-  setTimeout(()=>window.print(), 80);
+  ativarImpressao('printArea');
 }
 
 function preencherColunaPdfComparativo(sufixo, c){
@@ -476,10 +480,33 @@ function gerarPdfComparativo(cenarioA, cenarioB){
   }
   $('prc_veredito').textContent = veredito;
 
-  $('printAreaCmp').classList.add('print-active');
-  $('printArea').classList.remove('print-active');
-  setTimeout(()=>window.print(), 80);
+  ativarImpressao('printAreaCmp');
 }
+
+/* PDF da aba Comparação: reproduz o que está na tela (cards, valores reais e veredito) */
+let ultimaDescPar = null;
+function descTaxaPar(indexador, percId, taxaAnual){
+  if(indexador === 'pre') return fmtPct(taxaAnual) + ' a.a. prefixada';
+  return fmtPct(parseFloat($(percId).value) || 0) + ' do CDI (≈ ' + fmtPct(taxaAnual) + ' a.a.)';
+}
+function gerarPdfComparacao(){
+  if(!ultimaDescPar || $('c_resultsBlock').classList.contains('stale')) return;
+  const d = ultimaDescPar;
+  $('prp_subtitulo').textContent = 'Gerado em ' + new Date().toLocaleDateString('pt-BR');
+  $('prp_titulo').textContent = d.nomeEsq + ' × RDC';
+  const cartoes = [['E', 'c_lca', d.nomeEsq, d.taxaEsq], ['D', 'c_rdc', 'RDC', d.taxaDir]];
+  cartoes.forEach(([s, p, nome, taxa])=>{
+    const t = (k, v) => { $('prp_'+k+s).textContent = v; };
+    t('nome', nome); t('prod', nome); t('prazo', d.prazo); t('taxa', taxa);
+    ['pv','bruto','pbrutoanual','iof','ir','liq','panual','pperiodo','pmensal'].forEach(k => t(k, $(p+'_'+k).textContent));
+    t('preal', $(p+'_realValue').textContent); t('vreal', $(p+'_realMoney').textContent);
+    t('final', $(p+'_final').textContent);
+  });
+  $('prp_veredito').textContent = $('c_verdictHeadline').textContent + '. ' + $('c_verdictBody').textContent;
+  $('prp_premissas').textContent = 'Premissas: ' + d.premissas;
+  ativarImpressao('printAreaPar');
+}
+$('c_btnPdf').addEventListener('click', gerarPdfComparacao);
 
 /* ---------------- TABS ---------------- */
 document.querySelectorAll('.tab-btn').forEach(btn=>{
@@ -1007,6 +1034,13 @@ function calcularComparacao(){
   }
   $('c_verdictHeadline').innerHTML = headline;
   $('c_verdictBody').textContent = body;
+
+  ultimaDescPar = {
+    nomeEsq, prazo: formatarPrazo(dias),
+    taxaEsq: isPoup ? fmtPct(rLCA.taxaMensalPoupanca, 4) + ' a.m. (≈ ' + fmtPct(rLCA.pBrutoAnual) + ' a.a.)' : descTaxaPar(indexadorLCA, 'c_percLCA', taxaLCA),
+    taxaDir: descTaxaPar(indexadorRDC, 'c_percRDC', taxaRDC),
+    premissas: 'valor investido ' + fmtBRL(pv) + '; prazo ' + formatarPrazo(dias) + '; ' + (precisaCdi ? 'CDI de ' + fmtPct(cdi) + ' a.a.; ' : '') + 'IPCA de ' + fmtPct(parseFloat($('c_ipca').value) || 0) + ' a.a. (12 meses)' + (isPoup ? '; ' + trOrigem : '') + '. Rendimentos calculados em dias úteis (base 252), com taxa constante no período.'
+  };
 
   $('c_resultsBlock').style.display = 'block';
 }

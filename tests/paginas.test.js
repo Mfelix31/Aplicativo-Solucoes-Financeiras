@@ -93,3 +93,14 @@ test('valores de referência da página inicial são os mesmos dos simuladores',
   }
   assert.ok(ler('paginas/investimentos.js').includes(ref.trMensal.valor.toFixed(4).replace('.', ',') + '% a.m.'), 'texto da TR de referência no Simulador');
 });
+
+test('investimentos.html: PDF da aba Comparação tem botão e todas as células do documento de impressão', () => {
+  const html = ler('investimentos.html');
+  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
+  for (const id of ['c_btnPdf', 'printAreaPar', 'prp_titulo', 'prp_subtitulo', 'prp_veredito', 'prp_premissas']) assert.ok(ids.has(id), `falta #${id}`);
+  const chaves = ['nome', 'prod', 'pv', 'prazo', 'taxa', 'bruto', 'pbrutoanual', 'iof', 'ir', 'liq', 'panual', 'pperiodo', 'pmensal', 'preal', 'vreal', 'final'];
+  for (const k of chaves) for (const lado of ['E', 'D']) assert.ok(ids.has(`prp_${k}${lado}`), `falta #prp_${k}${lado}`);
+  // só um documento de impressão por vez: o JS alterna os três e o CSS esconde o #printArea inativo
+  assert.match(ler('paginas/investimentos.js'), /\['printArea', 'printAreaCmp', 'printAreaPar'\]/);
+  assert.match(ler('paginas/investimentos.css'), /#printArea:not\(\.print-active\)\{display:none !important;\}/);
+});

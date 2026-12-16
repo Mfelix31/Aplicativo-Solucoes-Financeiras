@@ -451,7 +451,8 @@ footer{
 .scenario-row button.remove:hover{border-color:var(--red);}
 .scenario-row button.pdf:hover{border-color:var(--teal);}
 
-#printArea, #printAreaCmp{display:none;}
+#printArea, #printAreaCmp, #printAreaPar{display:none;}
+#c_btnPdf{margin-top:16px;}
 
 .sim-disclaimer{
   display:flex;
@@ -471,6 +472,10 @@ footer{
 
 @media print{
   body > *:not(.print-active){display:none !important;}
+  /* o visual comum dos PDFs mostra #printArea sempre; aqui há três documentos e só o ativo deve sair */
+  #printArea:not(.print-active){display:none !important;}
+  #printAreaPar .pr-note{font-size:8.5pt; margin:10px 0 0;}
+  #printAreaPar .pr-verdict{margin:14px 0 0;}
   .print-active td:first-child{color:#41555A;}
   .print-active td:not(:first-child){text-align:right; font-weight:600;}
 }
