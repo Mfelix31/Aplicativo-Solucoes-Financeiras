@@ -4,19 +4,15 @@
   "fonte": "B3 — Índice Bovespa, estatísticas históricas (fechamento diário)",
   "link": "https://b3.com.br/en_us/market-data-and-indices/indices/broad-indices/indice-ibovespa-ibovespa-historic-statistics.htm",
   "fechamento": {
+    "data": "2026-12-17",
+    "valor": 165026.19
+  },
+  "anterior": {
     "data": "2026-12-16",
     "valor": 163610
   },
-  "anterior": {
-    "data": "2026-12-15",
-    "valor": 162465.66
-  },
-  "variacao": 0.007043580778855141,
+  "variacao": 0.008655889004339556,
   "ultimos": [
-    {
-      "data": "2026-11-16",
-      "valor": 169295.41
-    },
     {
       "data": "2026-11-17",
       "valor": 169816.64
@@ -100,7 +96,11 @@
     {
       "data": "2026-12-16",
       "valor": 163610
+    },
+    {
+      "data": "2026-12-17",
+      "valor": 165026.19
     }
   ],
-  "consultadoEm": "2026-12-17T01:55:53.699Z"
+  "consultadoEm": "2026-12-18T01:00:31.156Z"
 }
