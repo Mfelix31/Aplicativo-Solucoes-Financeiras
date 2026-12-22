@@ -60,6 +60,9 @@ button.ghost{background:transparent; border:1px solid var(--ink-faint); color:va
 .colar summary{cursor:pointer; color:var(--ink-muted);}
 .colar label{display:block; font-size:12px; color:var(--ink-faint); margin:8px 0 6px;}
 .colar textarea{width:100%; font-family:var(--f-texto); font-size:12.5px; color:var(--ink); background:var(--panel-2); border:1px solid var(--line); border-radius:var(--r); padding:8px;}
+/* conciliação com o relatório de IRRBB: impressa (a diretoria lê no papel), ao contrário das outras caixas .colar */
+.conc .tabela tr.total td{font-weight:600; border-top:1px solid var(--ink-faint);}
+.tab-linhas tr.do-relatorio td:first-child{box-shadow:inset 3px 0 0 var(--ok);}
 
 /* indicadores */
 .kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:18px;}
@@ -113,7 +116,8 @@ details.panel summary{cursor:pointer;}
 
 @media print{
   body{padding:0;}
-  .steps, .nav-row, .acoes, .colar, .btn-rm, .head-right, #step-4, .err-banner{display:none !important;}
+  .steps, .nav-row, .acoes, .colar:not(.conc), .btn-rm, .head-right, #step-4, .err-banner{display:none !important;}
+  .conc[open] summary{list-style:none;}
   .step-panel{display:block !important;}
   .tab-linhas input, .tab-linhas select{border:none; background:transparent; padding:2px;}
   .panel, .kpi{break-inside:avoid;}

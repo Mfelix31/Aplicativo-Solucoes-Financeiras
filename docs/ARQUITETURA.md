@@ -6,7 +6,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 
 - **Site estático, sem build.** HTML, CSS e JavaScript puros, publicados pelo GitHub Pages a partir do `main`. Nenhuma biblioteca é instalada. Fora do código próprio, só a fonte Source Serif 4 (`assets/vendor/fontes`, licença OFL) e o pdf.js (Mozilla), guardado no próprio site em `assets/vendor/pdfjs/` e carregado sob demanda para importar PDFs na Estratégia de Aquisição (veja o `LEIAME.md` da pasta).
 - **Cálculo separado da tela.** As regras financeiras ficam em `engine/`, em funções puras que rodam no navegador e no Node (para os testes). A página só lê os campos, chama o motor e desenha o resultado.
-- **Nada de dados pessoais.** O app pede só idade e números. Nada é enviado nem guardado fora do navegador; o que fica lembrado é o tema, se as dicas das etapas estão ocultas e, só no módulo ALM, o histórico mês a mês (resumo dos números por data-base, no localStorage, chave `alm-historico-v1`). O ALM abre com o cenário base de `dados/alm-balanco-base.js` (balanço de out/2026, publicado por decisão do dono do projeto); outros balanços ficam num arquivo JSON no computador de quem usa ("Salvar/Carregar balanço base").
+- **Nada de dados pessoais.** O app pede só idade e números. Nada é enviado nem guardado fora do navegador; o que fica lembrado é o tema, se as dicas das etapas estão ocultas e, só no módulo ALM, o histórico mês a mês (resumo dos números por data-base, no localStorage, chave `alm-historico-v1`). O ALM abre com o cenário base de `dados/alm-balanco-base.js` (balanço de out/2026, publicado por decisão do dono do projeto); outros balanços ficam num arquivo JSON no computador de quem usa ("Salvar/Carregar balanço base"), e o relatório de IRRBB do mês (.xlsx) é lido no próprio navegador, sem envio.
 - **Dados com fonte e data.** Toda tabela ou referência de mercado registra de onde veio e quando foi conferida. Se uma consulta falha, a página mostra o valor de referência identificado como tal, ou um traço; nunca um número inventado.
 
 ## Camadas
@@ -47,6 +47,7 @@ Como o código está organizado e por quê. Para as regras financeiras, veja [CA
 | `engine/alm.js` | `AlmEngine` | ALM e Risco de Juros: choques da Circular 3.876, fluxos de reapreçamento e de vencimento, ΔEVE, ΔNII, gaps, liquidez, duration, sensibilidade a 1 p.p., semáforo de limites e projeção |
 | `dados/itcmd-uf.js` | `ItcmdUF` | Planejamento Sucessório: ITCMD dos 27 estados, com lei e data de revisão |
 | `dados/tabuas-br-ems.js` | `TabuasBREMS` | Planejamento Sucessório: tábuas de mortalidade da SUSEP |
+| `assets/xlsx-leve.js` | `XlsxLeve` | ALM e Risco de Juros: lê o .xlsx do relatório de IRRBB no navegador, sem biblioteca externa (zip + XML, com o descompactador do próprio navegador) |
 | `dados/referencias-mercado.js` | `ReferenciasMercado` | Página inicial: valores de referência enquanto o BCB não responde; ALM: taxa base padrão (Meta Selic) |
 | `dados/alm-balanco-base.js` | `AlmBalancoBase` | ALM e Risco de Juros: cenário base com que a página abre (balanço de out/2026, sem Caixa Central) |
 | `dados/irrbb-mercado.js` | `IrrbbMercado` | ALM e Risco de Juros: Tabela IRRBB1 publicada pelas instituições (Pilar 3), com fonte e data da coleta |

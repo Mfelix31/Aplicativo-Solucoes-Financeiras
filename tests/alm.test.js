@@ -28,11 +28,11 @@ test('choques em 1 e 10 anos batem com a fórmula exponencial (conta à mão)', 
   assert.equal(A.CHOQUES_BRL.longo, 300);
 });
 
-test('ΔEVE de um ativo prefixado de 1 ano à taxa base, paralelo de alta: saldo·(1 − e^(−0,04)) (fórmula fechada)', () => {
-  // fluxo = 100·1,1375; valor base = 100; chocado = 100·e^(−0,04) → ΔEVE = 3,9211 (perda)
+test('ΔEVE de um ativo prefixado de 1 ano à taxa base, paralelo de alta: choque somado à taxa anual (fórmula fechada)', () => {
+  // fluxo = 100·1,1375; valor base = 100; chocado = 113,75 ÷ 1,1775 → ΔEVE = 100·(1 − 1,1375/1,1775) = 3,3970 (perda)
   const r = A.simular([linha('ativo', 'pre', 100, 13.75, 365, 'vence')], { taxaBase: 13.75 });
-  perto(r[0].eve, 100 * (1 - Math.exp(-0.04)), 1e-9);
-  perto(r[1].eve, 100 * (1 - Math.exp(0.04)), 1e-9);  // na baixa o ativo vale mais: ganho
+  perto(r[0].eve, 100 * (1 - 1.1375 / 1.1775), 1e-9);
+  perto(r[1].eve, 100 * (1 - 1.1375 / 1.0975), 1e-9);  // na baixa o ativo vale mais: ganho
 });
 
 test('ΔNII de captação pós de R$ 100 no paralelo de alta: 0,04 × 100 × (1 − 1/252) (art. 23, § 4º, conta à mão)', () => {
@@ -42,7 +42,7 @@ test('ΔNII de captação pós de R$ 100 no paralelo de alta: 0,04 × 100 × (1 
   assert.equal(r[2].nii, null, 'ΔNII só nos cenários paralelos');
 });
 
-test('exemplo fictício de 7 linhas confere com a conta à parte em Python', () => {
+test('exemplo fictício de 7 linhas confere com a conta à parte em Python (SAC, choque na taxa anual, ΔNII sobre o fluxo com juros)', () => {
   const ex = [
     linha('ativo', 'pre', 300e6, 24, 1200), linha('ativo', 'pre', 120e6, 12.5, 600), linha('ativo', 'pos', 80e6, 14.5, 900),
     linha('ativo', 'pos', 40e6, 13.65, 0), linha('passivo', 'pos', 380e6, 14.6, 10, 'vence'),
@@ -50,8 +50,8 @@ test('exemplo fictício de 7 linhas confere com a conta à parte em Python', () 
   ];
   const r = A.simular(ex, { taxaBase: 13.75 });
   const esperado = {
-    paralelo_alta: [23995926.35, 11295375.07], paralelo_baixa: [-26123750.40, -11295375.07],
-    curto_alta: [18302172.34, null], curto_baixa: [-19343918.90, null], steepener: [-5542922.27, null], flattener: [10410171.14, null]
+    paralelo_alta: [16688062.07, 10095016.81], paralelo_baixa: [-18460807.84, -10095016.81],
+    curto_alta: [13546977.69, null], curto_baixa: [-14589441.07, null], steepener: [-4960532.14, null], flattener: [8226489.13, null]
   };
   for (const c of r) {
     perto(c.eve, esperado[c.chave][0], 0.01, c.chave + ' ΔEVE');
@@ -70,9 +70,9 @@ test('projeção: + R$ 5 mi de financiamento pré com funding pós automático (
   const p = A.projetar([], op, { fechar: true, taxaFunding: 14.75 }, { taxaBase: 13.75 });
   // margem: 5 mi × (23,79% − 14,75%) = R$ 452.000,00
   perto(p.projetado.margem, 452000, 1e-6);
-  // ΔNII alta: funding 0,04·5 mi·(1 − 1/252) = 199.206,35 menos as 11 parcelas do crédito que vencem em até 1 ano
-  // (31 parcelas mensais em 957 dias: 0,04·(5 mi/31)·Σ(1 − tᵢ) = 34.953,89) → 164.252,46 (conta à parte em Python)
-  perto(p.projetado.niiAlta, 164252.46, 0.01);
+  // ΔNII alta: funding 0,04·5 mi·(1 − 1/252) = 199.206,35 menos as parcelas do crédito (principal + juros do saldo
+  // devedor, SAC) que vencem em até 1 ano, 0,04·Σ fluxoᵢ·(1 − tᵢ) → 146.606,08 (conta à parte em Python)
+  perto(p.projetado.niiAlta, 146606.08, 0.01);
   assert.equal(p.hoje.margem, 0);
 });
 
@@ -133,9 +133,9 @@ test('seu cenário com Selic gradual: pós-fixado sente metade do choque instant
   const instantaneo = A.simular(l, { taxaBase: 13.75, escala: 0.5 })[1].nii;   // −200 pb de uma vez
   perto(proprio.nii / instantaneo, (1 + 1 / 252) / 2, 1e-9);                     // ≈ metade
   // prefixado que vence em 6 meses: renova com +1 p.p. (metade do caminho até +200 pb) pelos 6 meses restantes
-  // ΔNII = d·fluxo·t·(t − 1) = 0,02 · 1.000 · 0,5 · (−0,5) = −5 (ganho)
+  // ΔNII = d·fluxo·t·(t − 1), fluxo com juros = 1.000·1,12^0,5 → 0,02 · 1.058,30 · 0,5 · (−0,5) = −5,29 (ganho)
   const pre = A.simular([linha('ativo', 'pre', 1000, 12, 182.5, 'vence')], { taxaBase: 13.75, selicAlvo: 15.75 }).find(c => c.chave === 'proprio');
-  perto(pre.nii, -5, 1e-9);
+  perto(pre.nii, -5 * Math.sqrt(1.12), 1e-9);
   // o pior ΔNII regulatório olha só os paralelos, não o seu cenário
   assert.notEqual(A.resumo(l, { taxaBase: 13.75, selicAlvo: 30 }).piorNii.chave, 'proprio');
 });
@@ -176,15 +176,16 @@ test('duration e DGAP: ativo de 1 ano contra passivo pós (fórmula fechada)', (
 test('histórico: registro só com o resumo, data-base válida e mesma data-base substituída', () => {
   const l = [linha('ativo', 'pre', 1000, 20, 730), linha('passivo', 'pos', 1000, 14, 10, 'vence')];
   const r = A.resumo(l, { taxaBase: 13.75 });
-  const reg = A.registroHistorico('2026-10', r, { taxaBase: 13.75, nivel1: 500 });
+  const reg = A.registroHistorico('2026-10', r, { taxaBase: 13.75, pr: 500 });
   assert.equal(reg.dataBase, '2026-10');
   perto(reg.piorNii, Math.round(r.piorNii.valor * 100) / 100, 1e-9);
-  perto(reg.evePctNivel1, Math.round(r.piorEve.valor / 500 * 100 * 100) / 100, 1e-9);
+  perto(reg.evePctPR, Math.round(r.piorEve.valor / 500 * 100 * 100) / 100, 1e-9);
+  perto(reg.niiPctPR, Math.round(r.piorNii.valor / 500 * 100 * 100) / 100, 1e-9);
   assert.equal(reg.margem, 60);                         // 1.000 × (20% − 14%)
   assert.ok(!('linhas' in reg), 'não guarda a tabela');
   assert.equal(A.registroHistorico('2026-13', r, {}), null);
   assert.equal(A.registroHistorico('', r, {}), null);
-  assert.equal(A.registroHistorico('2026-09', r, {}).evePctNivel1, null);   // sem Nível I
+  assert.equal(A.registroHistorico('2026-09', r, {}).evePctPR, null);   // sem PR
   let h = A.mesclarHistorico([], reg);
   h = A.mesclarHistorico(h, Object.assign({}, reg, { dataBase: '2026-09' }));
   h = A.mesclarHistorico(h, Object.assign({}, reg, { margem: 99 }));
@@ -226,18 +227,22 @@ test('balanço base (dados/alm-balanco-base.js): totais do relatório e resultad
   assert.equal(soma('ativo'), 6469500000);     // "TOTAL 6,47 bi" do relatório
   assert.equal(soma('passivo'), 6534411800);   // "TOTAL 6,53 bi"
   for (const l of B.linhas) assert.ok(A.INDEXADORES.includes(l.indexador) && ['amortiza', 'vence'].includes(l.fluxo));
-  // conferido com a implementação à parte do painel do Claude (mesmo método, código separado)
+  // conferido com a conta à parte em Python e com o painel do Claude (mesmo método, códigos separados)
   const r = A.resumo(B.linhas, { taxaBase: 13.75 });
-  perto(r.piorNii.valor, 138642430.21, 0.01);
-  perto(r.piorEve.valor, 298903463.59, 0.01);
+  perto(r.piorNii.valor, 124788332.48, 0.01);
+  perto(r.piorEve.valor, 207328850.89, 0.01);
   assert.equal(r.piorNii.chave, 'paralelo_alta');
 });
 
 test('sensibilidade a +1 p.p. e semáforo de limite (conta à mão)', () => {
   const s = A.sensibilidade1pp([linha('passivo', 'pos', 100, 14, 30)], { taxaBase: 13.75, escala: 3, selicAlvo: 10 });
   perto(s.nii, 0.01 * 100 * (1 - 1 / 252), 1e-9);   // ignora a escala e o seu cenário
-  assert.equal(A.semaforo(41.8, 20).nivel, 'acima');
-  assert.equal(A.semaforo(17, 20).nivel, 'atencao');  // 85% do limite
+  // metodologia Sicoob: gatilho de alerta = limite − 2 p.p.
+  assert.equal(A.semaforo(29.63, 15).nivel, 'acima');
+  assert.equal(A.semaforo(13, 15).nivel, 'atencao');    // no gatilho (15% − 2 p.p.)
+  assert.equal(A.semaforo(15, 15).nivel, 'atencao');    // no limite ainda não passou
+  assert.equal(A.semaforo(12.99, 15).nivel, 'ok');
+  assert.equal(A.semaforo(5.08, 14).nivel, 'ok');
   assert.equal(A.semaforo(10, 20).nivel, 'ok');
   perto(A.semaforo(10, 20).uso, 50, 1e-9);
   assert.equal(A.semaforo(10, null), null);
